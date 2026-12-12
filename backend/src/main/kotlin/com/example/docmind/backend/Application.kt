@@ -23,6 +23,7 @@ interface Gateway {
     suspend fun embed(request: JsonObject): JsonObject
     suspend fun answer(request: JsonObject): JsonObject
     suspend fun summarize(request: JsonObject): JsonObject
+    suspend fun quiz(request: JsonObject): JsonObject = throw ApiError(HttpStatusCode.ServiceUnavailable, "configuration")
 }
 
 fun main() {
@@ -91,6 +92,22 @@ fun Application.qaModule(gateway: Gateway? = null, environment: (String) -> Stri
                         entry.requiredText("content").length <= 4000
                 })
                 call.respondJson(service.answer(body))
+            } finally { permits.release() }
+        }
+        post("/quiz") {
+            if (!permits.tryAcquire()) throw ApiError(HttpStatusCode.TooManyRequests, "busy")
+            try {
+                val body = call.readJson(maxBytes = 16 * 1024 * 1024)
+                val title = body.requiredText("title")
+                val content = body.requiredText("content")
+                val language = body.requiredText("language")
+                val count = body["questionCount"] as? JsonPrimitive
+                require(count != null && !count.isString && count.intOrNull in 1..50)
+                require(title.isNotBlank() && title.length <= 300)
+                require(language in setOf("vi", "en", "auto"))
+                if (content.length > DocumentSummarizer.MAX_DOCUMENT_CHARS) throw ApiError(HttpStatusCode.PayloadTooLarge, "large")
+                require(content.isNotBlank())
+                call.respondJson(service.quiz(body))
             } finally { permits.release() }
         }
         post("/summarize") {

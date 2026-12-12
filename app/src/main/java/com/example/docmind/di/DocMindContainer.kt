@@ -22,6 +22,8 @@ class DocMindContainer private constructor(application: Application) {
     val qaCancellation = QaCancellation()
     private val extractor = DocumentTextExtractor(application)
     private val api = QaApiClient(BuildConfig.QA_BASE_URL, BuildConfig.DEBUG)
+    val quizRepository = com.example.docmind.model.repository.QuizRepository(DocMindDatabase.getInstance(application))
+    val quizService = DocumentQuizService(repository, quizRepository, extractor, api)
     val indexer = DocumentIndexer(repository, extractor, api)
     val summaryService = DocumentSummaryService(repository, extractor, api)
     val qaService = DocumentQaService(repository, extractor, api, indexer, summaryService)

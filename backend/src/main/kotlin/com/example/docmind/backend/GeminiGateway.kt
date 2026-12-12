@@ -184,6 +184,15 @@ Never invent facts, figures, or conclusions not supported by the supplied docume
         }
     }
 
+    override suspend fun quiz(request: JsonObject): JsonObject {
+        return DocumentQuizGenerator { payload -> post(model, "generateContent", payload) }.generate(
+            request.getValue("title").jsonPrimitive.content,
+            request.getValue("content").jsonPrimitive.content,
+            request.getValue("language").jsonPrimitive.content,
+            request.getValue("questionCount").jsonPrimitive.int
+        )
+    }
+
     private suspend fun post(modelName: String, method: String, body: JsonObject): JsonObject {
         if (key.isBlank() || !modelName.matches(Regex("[A-Za-z0-9._-]+")))
             throw ApiError(HttpStatusCode.ServiceUnavailable, "configuration")
@@ -192,6 +201,10 @@ Never invent facts, figures, or conclusions not supported by the supplied docume
                 header("x-goog-api-key", key)
                 contentType(ContentType.Application.Json)
                 setBody(body.toString())
+            }
+            if (response.status.value != 200) {
+                org.slf4j.LoggerFactory.getLogger(GeminiGateway::class.java).warn(
+                    "Gemini request rejected: method={}, status={}", method, response.status.value)
             }
             when (response.status.value) {
                 200 -> Unit
@@ -203,6 +216,8 @@ Never invent facts, figures, or conclusions not supported by the supplied docume
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             if (error is ApiError) throw error
+            org.slf4j.LoggerFactory.getLogger(GeminiGateway::class.java).warn(
+                "Gemini request failed: method={}, type={}", method, error.javaClass.simpleName)
             throw ApiError(HttpStatusCode.BadGateway, "upstream")
         }
     }

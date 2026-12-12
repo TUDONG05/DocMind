@@ -14,12 +14,16 @@ class DocMindViewModelFactory(application: Application) : ViewModelProvider.Fact
     private val dependencies = DocMindContainer.getInstance(application)
 
     override fun <T : ViewModel> create(modelClass: Class<T>, extras: androidx.lifecycle.viewmodel.CreationExtras): T {
-        if (modelClass == ChatViewModel::class.java) {
+        if (modelClass == ChatViewModel::class.java || modelClass == com.example.docmind.viewmodel.QuizViewModel::class.java) {
             val handle = if (extras[androidx.lifecycle.SAVED_STATE_REGISTRY_OWNER_KEY] != null &&
                 extras[androidx.lifecycle.VIEW_MODEL_STORE_OWNER_KEY] != null) extras.createSavedStateHandle()
                 else androidx.lifecycle.SavedStateHandle()
             @Suppress("UNCHECKED_CAST")
-            return with(dependencies) { ChatViewModel(repository, qaService, session, messages, qaCancellation, handle) as T }
+            return with(dependencies) {
+                if (modelClass == com.example.docmind.viewmodel.QuizViewModel::class.java)
+                    com.example.docmind.viewmodel.QuizViewModel(repository, quizRepository, quizService, session, messages, handle) as T
+                else ChatViewModel(repository, qaService, session, messages, qaCancellation, handle) as T
+            }
         }
         return create(modelClass)
     }
@@ -29,6 +33,8 @@ class DocMindViewModelFactory(application: Application) : ViewModelProvider.Fact
             when (modelClass) {
                 DocMindViewModel::class.java -> DocMindViewModel(repository, sessionManager, session, messages, avatarStorage)
                 ChatViewModel::class.java -> ChatViewModel(repository, qaService, session, messages, qaCancellation)
+                com.example.docmind.viewmodel.QuizViewModel::class.java ->
+                    com.example.docmind.viewmodel.QuizViewModel(repository, quizRepository, quizService, session, messages)
                 DocumentsViewModel::class.java -> DocumentsViewModel(repository, indexer, session, messages, qaCancellation, summaryService)
                 com.example.docmind.viewmodel.SourceViewerViewModel::class.java ->
                     com.example.docmind.viewmodel.SourceViewerViewModel(citationResolver::resolve, session)

@@ -11,6 +11,16 @@ import com.example.docmind.model.qa.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 
+data class ChatQuizLaunchRequest(
+    val conversationId: Long,
+    val documents: List<DocumentEntity>,
+    val questionCount: Int,
+    val userId: Long,
+    val generation: Long,
+    val scopeRevision: Long,
+    val scopeDocumentIds: Set<Long> = documents.map { it.documentId }.toSet()
+)
+
 class ChatViewModel(
     private val repository: DocMindRepository,
     private val qaService: DocumentQaService,
@@ -25,10 +35,15 @@ class ChatViewModel(
     private fun message(id: Int, vararg args: Any) = messages.text(id, *args)
     private var createConversationJob: Job? = null
     private var scopeJob: Job? = null
+    private var quizSelectionToken = 0L
+    private val mutableQuizRequest = MutableStateFlow<ChatQuizLaunchRequest?>(null)
+    val quizRequest = mutableQuizRequest.asStateFlow()
     private val qaCoordinator = QaRequestCoordinator(work,
         run = { conversationId, question, retryId, onQuestion, onProgress ->
             val user = _currentUser.value ?: throw QaFailure("configuration")
-            qaService.ask(user.userId, conversationId, question, retryId,
+            if (ChatQuizRequest.matches(question)) {
+                prepareQuizRequest(user.userId, conversationId, question, retryId, onQuestion, onProgress)
+            } else qaService.ask(user.userId, conversationId, question, retryId,
                 message(R.string.qa_sources), message(R.string.qa_no_evidence), onQuestion, onProgress,
                 language = messages.preferredLanguageTag(),
                 summaryTitle = message(R.string.summary_overview_title),
@@ -39,7 +54,10 @@ class ChatViewModel(
         errorMessage = { error -> qaErrorMessage(error) })
     val qaStates: StateFlow<Map<Long, QaUiState>> = qaCoordinator.states
 
-    private fun cancelQa() = qaCoordinator.cancelAll()
+    private fun cancelQa() {
+        dismissQuizRequest()
+        qaCoordinator.cancelAll()
+    }
 
     // Conversations belonging to the logged-in user
     private val _userConversations = MutableStateFlow<List<ConversationEntity>>(emptyList())
@@ -80,6 +98,7 @@ class ChatViewModel(
     }
 
     fun selectConversation(id: Long?) {
+        dismissQuizRequest()
         savedState["chat.owner"] = session.currentUser.value?.userId
         savedState["chat.conversation"] = id
         _selectedCitations.value = emptyList()
@@ -154,6 +173,7 @@ class ChatViewModel(
     fun updateConversationScope(conversationId: Long, allDocuments: Boolean, documentIds: List<Long>, onSaved: () -> Unit) {
         val user = _currentUser.value ?: return
         if (_scopeSaving.value || qaStates.value[conversationId]?.busy == true) return
+        dismissQuizRequest()
         _scopeSaving.value = true
         _scopeError.value = null
         val generation = sessionGeneration
@@ -195,13 +215,91 @@ class ChatViewModel(
         if (last.role == "user") startQa(conversationId, last.content, last.messageId)
     }
 
+    fun dismissQuizRequest() {
+        quizSelectionToken++
+        mutableQuizRequest.value = null
+    }
+
+    private suspend fun prepareQuizRequest(
+        userId: Long, conversationId: Long, question: String, retryId: Long?,
+        onQuestion: (Long) -> Unit, onProgress: (Boolean) -> Unit
+    ) {
+        val requestToken = quizSelectionToken
+        val generation = sessionGeneration
+        val count = ChatQuizRequest.questionCount(question)
+        val context = repository.qaContext(userId, conversationId, includeUnindexed = true)
+        if (context.documents.isEmpty()) throw QaFailure("summary_documents")
+        val preferred = ChatSummaryRequest.select(question, context.documents)
+        if (preferred.isEmpty() && Regex("\\S+\\.(pdf|docx|xlsx|txt|md)\\b", RegexOption.IGNORE_CASE).containsMatchIn(question)) {
+            throw QaFailure("quiz_document")
+        }
+        val candidates = preferred.ifEmpty { context.documents }.distinctBy { it.documentId }
+        if (candidates.size > 10) throw QaFailure("quiz_sources_limit")
+        if (count < candidates.size) throw QaFailure("quiz_count_sources")
+        val questionId = repository.beginQaQuestion(userId, conversationId, question, retryId,
+            context.conversation.scopeRevision)
+        onQuestion(questionId)
+        onProgress(false)
+        repository.completeQaAnswer(userId, conversationId, questionId, message(R.string.chat_quiz_ready),
+            expectedScopeRevision = context.conversation.scopeRevision,
+            expectedDocumentIds = candidates.map { it.documentId }.toSet(), includeUnindexed = true)
+        currentCoroutineContext().ensureActive()
+        if (session.isCurrent(userId, generation) && _selectedConversationId.value == conversationId &&
+            requestToken == quizSelectionToken) {
+            quizSelectionToken++
+            mutableQuizRequest.value = ChatQuizLaunchRequest(conversationId, candidates, count, userId,
+                generation, context.conversation.scopeRevision, context.documents.map { it.documentId }.toSet())
+        }
+    }
+
+    fun chooseQuizDocument(documentId: Long, onChosen: (DocumentEntity, Int) -> Unit) {
+        if (mutableQuizRequest.value?.documents?.none { it.documentId == documentId } != false) return
+        launchQuiz { documents, count ->
+            onChosen(documents.single { it.documentId == documentId }, count)
+        }
+    }
+
+    fun launchQuiz(onChosen: (List<DocumentEntity>, Int) -> Unit) {
+        val request = mutableQuizRequest.value ?: return
+        if (_scopeSaving.value) return
+        val selectionToken = ++quizSelectionToken
+        mutableQuizRequest.value = null
+        work.launch {
+            try {
+                val context = repository.qaContext(request.userId, request.conversationId, includeUnindexed = true)
+                if (context.documents.map { it.documentId }.toSet() != request.scopeDocumentIds) return@launch
+                val documents = request.documents.map { requested ->
+                    context.documents.singleOrNull { it.documentId == requested.documentId } ?: return@launch
+                }
+                if (documents.isEmpty()) return@launch
+                coroutineContext.ensureActive()
+                if (session.isCurrent(request.userId, request.generation) &&
+                    _selectedConversationId.value == request.conversationId &&
+                    selectionToken == quizSelectionToken && !_scopeSaving.value &&
+                    context.conversation.scopeRevision == request.scopeRevision) {
+                    onChosen(documents, request.questionCount)
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                if (session.isCurrent(request.userId, request.generation))
+                    messages.show(message(R.string.quiz_request_error))
+            }
+        }
+    }
+
     private fun startQa(conversationId: Long, question: String, retryId: Long?) {
+        dismissQuizRequest()
         if (_currentUser.value != null) qaCoordinator.start(conversationId, question, retryId)
     }
 
     private fun qaErrorMessage(error: Throwable): String {
         val failure = error as? QaFailure
         val resource = when (failure?.code) {
+            "quiz_document" -> R.string.chat_quiz_document_error
+            "quiz_count" -> R.string.chat_quiz_count_error
+            "quiz_count_sources" -> R.string.quiz_count_sources
+            "quiz_sources_limit" -> R.string.quiz_sources_limit
             "summary_large" -> R.string.summary_large_document
             "summary_unsupported" -> R.string.summary_unsupported
             "summary_documents" -> R.string.chat_summary_no_documents
@@ -236,6 +334,7 @@ class ChatViewModel(
         }
     }
     private fun resetSession() {
+        dismissQuizRequest()
         if (session.currentUser.value != null) {
             savedState.remove<Long>("chat.owner")
             savedState.remove<Long>("chat.conversation")

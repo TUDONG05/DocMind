@@ -27,8 +27,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.FilledTonalButton
@@ -89,7 +89,8 @@ fun DocumentsScreen(
     summaryState: DocumentSummaryUiState = DocumentSummaryUiState(),
     onSummarizeDocument: (DocumentEntity) -> Unit = {},
     onRegenerateSummary: () -> Unit = {},
-    onDismissSummary: () -> Unit = {}
+    onDismissSummary: () -> Unit = {},
+    onQuizDocument: (DocumentEntity) -> Unit = {}
 ) {
     val context = LocalContext.current
     val unsupportedPreviewMessage = stringResource(R.string.unsupported_preview)
@@ -314,6 +315,7 @@ fun DocumentsScreen(
                                 ?: DocumentIndexProgress.fromStored(doc.processingStatus),
                             onIndex = { onIndexDocument(doc) },
                             onSummarize = { onSummarizeDocument(doc) },
+                            onQuiz = { onQuizDocument(doc) },
                             onView = {
                                 val name = doc.fileName.lowercase()
                                 val type = doc.fileType.lowercase()
@@ -497,7 +499,6 @@ private fun DocumentIndexStatus(progress: DocumentIndexProgress, onIndex: () -> 
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DocumentItemCard(
     document: DocumentEntity,
@@ -505,7 +506,8 @@ fun DocumentItemCard(
     onIndex: () -> Unit,
     onSummarize: () -> Unit,
     onView: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onQuiz: () -> Unit = {}
 ) {
     val name = document.fileName.lowercase()
     val type = document.fileType.lowercase()
@@ -567,7 +569,9 @@ fun DocumentItemCard(
                     Text(
                         text = document.fileName,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
@@ -576,47 +580,52 @@ fun DocumentItemCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.size(48.dp).align(Alignment.Top)
+                ) {
+                    Icon(Icons.Default.DeleteOutline,
+                        contentDescription = stringResource(R.string.delete_document),
+                        tint = MaterialTheme.colorScheme.error)
+                }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             DocumentIndexStatus(indexProgress, onIndex)
 
-            Spacer(modifier = Modifier.height(4.dp))
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilledTonalButton(
                     onClick = onSummarize,
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.height(36.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(R.string.summarize_document), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.summarize_document), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-
-                OutlinedButton(
-                    onClick = onView,
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.height(36.dp)
+                FilledTonalButton(
+                    onClick = onQuiz,
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp)
                 ) {
-                    Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(R.string.view_document), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.quiz_action), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        Icons.Default.DeleteOutline,
-                        contentDescription = stringResource(R.string.delete_document),
-                        tint = MaterialTheme.colorScheme.error
-                    )
-                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onView,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            ) {
+                Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.view_document), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }

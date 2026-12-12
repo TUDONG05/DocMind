@@ -3,6 +3,9 @@ package com.example.docmind.model.qa
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -65,6 +68,38 @@ class QaApiClient(private val baseUrl: String, private val debug: Boolean) : QaA
         } catch (_: Exception) { throw QaFailure("response") }
     }
 
+    override suspend fun generateQuiz(title: String, content: String, questionCount: Int, language: String): List<com.example.docmind.model.quiz.QuizQuestion> {
+        require(questionCount in 1..50)
+        val result = post("/quiz", JSONObject()
+            .put("title", title.trim().ifBlank { "document" }.take(300))
+            .put("content", content)
+            .put("questionCount", questionCount)
+            .put("language", language.takeIf { it in setOf("vi", "en", "auto") } ?: "auto"))
+        return try {
+            val entries = result.getJSONArray("questions")
+            val questions = (0 until entries.length()).map { index ->
+                val item = entries.getJSONObject(index)
+                val options = item.getJSONArray("options")
+                val correct = item.get("correctAnswerIndex")
+                require(correct is Int)
+                fun text(key: String): String = (item.get(key) as? String)?.trim()
+                    ?: throw IllegalArgumentException()
+                com.example.docmind.model.quiz.QuizQuestion(
+                    question = text("question"),
+                    options = (0 until options.length()).map { option -> (options.get(option) as? String)?.trim() ?: throw IllegalArgumentException() },
+                    correctAnswerIndex = correct,
+                    explanation = text("explanation"),
+                    evidence = text("evidence")
+                )
+            }
+            com.example.docmind.model.quiz.QuizValidation.validateQuestions(questions, questionCount)
+            require(questions.all { content.contains(it.evidence) })
+            questions
+        } catch (_: Exception) {
+            throw QaFailure("response")
+        }
+    }
+
     private suspend fun post(path: String, body: JSONObject): JSONObject = withContext(Dispatchers.IO) {
         val uri = runCatching { URI(baseUrl.trimEnd('/') + path) }.getOrNull()
             ?: throw QaFailure("configuration")
@@ -72,10 +107,14 @@ class QaApiClient(private val baseUrl: String, private val debug: Boolean) : QaA
             !(uri.scheme == "https" || (debug && uri.scheme == "http" && uri.host in listOf("127.0.0.1", "localhost"))))
             throw QaFailure("configuration")
         val connection = uri.toURL().openConnection() as HttpURLConnection
+        val requestContext = coroutineContext
+        suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation { connection.disconnect() }
         try {
+            requestContext.ensureActive()
             connection.requestMethod = "POST"
             connection.connectTimeout = 10_000
-            connection.readTimeout = if (path == "/summarize") 960_000 else 90_000
+            connection.readTimeout = if (path in setOf("/summarize", "/quiz")) 960_000 else 90_000
             connection.instanceFollowRedirects = false
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
@@ -86,20 +125,30 @@ class QaApiClient(private val baseUrl: String, private val debug: Boolean) : QaA
             input?.use {
                 val buffer = ByteArray(8192)
                 while (true) {
-                    coroutineContext.ensureActive()
+                    requestContext.ensureActive()
                     val count = it.read(buffer)
                     if (count < 0) break
-                    if (bytes.size() + count > 1_048_576) throw QaFailure("response")
+                    val responseLimit = if (path == "/quiz") 2_097_152 else 1_048_576
+                    if (bytes.size() + count > responseLimit) throw QaFailure("response")
                     bytes.write(buffer, 0, count)
                 }
             }
-            coroutineContext.ensureActive()
+            requestContext.ensureActive()
             if (status !in 200..299) {
-                throw QaFailure(when (status) { 413 -> "large"; 429 -> "quota"; 503 -> "configuration"; else -> "network" })
+                val responseCode = if (path == "/quiz") {
+                    runCatching { JSONObject(bytes.toString("UTF-8")).optString("code") }.getOrNull()
+                } else null
+                val code = responseCode?.takeIf { it in setOf("response", "large", "quota", "configuration", "quiz_insufficient") }
+                    ?: when (status) { 413 -> "large"; 429 -> "quota"; 503 -> "configuration"; else -> "network" }
+                throw QaFailure(code)
             }
-            try { JSONObject(bytes.toString("UTF-8")) } catch (_: Exception) { throw QaFailure("response") }
-        } catch (error: java.io.IOException) {
-            throw QaFailure("network")
+            val result = try { JSONObject(bytes.toString("UTF-8")) } catch (_: Exception) { throw QaFailure("response") }
+            continuation.resume(result)
+        } catch (error: Exception) {
+            if (continuation.isActive) {
+                continuation.resumeWithException(if (error is java.io.IOException) QaFailure("network") else error)
+            }
         } finally { connection.disconnect() }
+        }
     }
 }

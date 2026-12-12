@@ -15,6 +15,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.ChatBubbleOutline
@@ -65,6 +66,9 @@ fun DocMindApp() {
     val viewModel: DocMindViewModel = viewModel(factory = factory)
     val chatViewModel: ChatViewModel = viewModel(factory = factory)
     val documentsViewModel: DocumentsViewModel = viewModel(factory = factory)
+    val quizViewModel: com.example.docmind.viewmodel.QuizViewModel = viewModel(factory = factory)
+    val quizState by quizViewModel.state.collectAsStateWithLifecycle()
+    val chatQuizRequest by chatViewModel.quizRequest.collectAsStateWithLifecycle()
     val sourceViewModel: com.example.docmind.viewmodel.SourceViewerViewModel = viewModel(factory = factory)
     val sourceState by sourceViewModel.state.collectAsStateWithLifecycle()
     val citations by chatViewModel.selectedCitations.collectAsStateWithLifecycle()
@@ -140,6 +144,30 @@ fun DocMindApp() {
                 }
             }
         }
+        return
+    }
+
+    val pendingQuiz = chatQuizRequest?.takeIf { it.conversationId == selectedConvId }
+    LaunchedEffect(pendingQuiz) {
+        if (!pendingQuiz?.documents.isNullOrEmpty()) {
+            chatViewModel.launchQuiz(quizViewModel::startFromChat)
+        }
+    }
+
+    if (quizState.documentId != null) {
+        com.example.docmind.view.screens.QuizScreen(
+            state = quizState,
+            onBack = {
+                if (quizState.attempt != null && !quizState.loading) quizViewModel.showHistory()
+                else quizViewModel.dismiss()
+            },
+            onCount = quizViewModel::selectCount,
+            onGenerate = quizViewModel::generate,
+            onOpenAttempt = quizViewModel::openAttempt,
+            onAnswer = quizViewModel::selectAnswer,
+            onSubmit = quizViewModel::submit,
+            onHistory = quizViewModel::showHistory
+        )
         return
     }
 
@@ -293,7 +321,8 @@ fun DocMindApp() {
                         summaryState = summaryState,
                         onSummarizeDocument = documentsViewModel::openSummary,
                         onRegenerateSummary = documentsViewModel::regenerateSummary,
-                        onDismissSummary = documentsViewModel::dismissSummary
+                        onDismissSummary = documentsViewModel::dismissSummary,
+                        onQuizDocument = quizViewModel::open
                     )
                 }
 
