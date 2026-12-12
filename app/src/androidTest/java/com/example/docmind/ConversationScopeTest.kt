@@ -36,7 +36,7 @@ class ConversationScopeTest {
         val name = "scope-migration-${java.util.UUID.randomUUID()}.db"
         LegacyDatabaseFixture.create(context, name, 1)
         val db = Room.databaseBuilder(context, DocMindDatabase::class.java, name)
-            .addMigrations(DocMindDatabase.MIGRATION_1_2, DocMindDatabase.MIGRATION_2_3, DocMindDatabase.MIGRATION_3_4).build()
+            .addMigrations(DocMindDatabase.MIGRATION_1_2, DocMindDatabase.MIGRATION_2_3, DocMindDatabase.MIGRATION_3_4, DocMindDatabase.MIGRATION_4_5, DocMindDatabase.MIGRATION_5_6).addCallback(DocMindDatabase.QUIZ_SOURCE_CALLBACK).build()
         try {
             val repo = DocMindRepository(db)
             val user = 1L
@@ -54,7 +54,7 @@ class ConversationScopeTest {
 
     private suspend fun withIndexedDocuments(count: Int, run: suspend (DocMindRepository, Long, Long, List<Long>) -> Unit) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val db = Room.inMemoryDatabaseBuilder(context, DocMindDatabase::class.java).build()
+        val db = Room.inMemoryDatabaseBuilder(context, DocMindDatabase::class.java).addCallback(DocMindDatabase.QUIZ_SOURCE_CALLBACK).build()
         try {
             val repo = DocMindRepository(db)
             val user = repo.insertUser(UserEntity(fullName="QA",email="scope-service@test.com",passwordHash="x",createdAt="now"))
@@ -127,7 +127,7 @@ class ConversationScopeTest {
 
     @Test fun allScopeIsDynamicOwnedAndOnlyIndexedWhileCustomScopeNeverBroadens() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val db = Room.inMemoryDatabaseBuilder(context, DocMindDatabase::class.java).build()
+        val db = Room.inMemoryDatabaseBuilder(context, DocMindDatabase::class.java).addCallback(DocMindDatabase.QUIZ_SOURCE_CALLBACK).build()
         try {
             val repo = DocMindRepository(db)
             val owner = repo.insertUser(UserEntity(fullName="A",email="scope-a@test.com",passwordHash="x",createdAt="now"))

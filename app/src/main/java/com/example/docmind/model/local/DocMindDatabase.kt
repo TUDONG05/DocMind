@@ -12,6 +12,7 @@ import com.example.docmind.model.local.dao.DocumentSummaryDao
 import com.example.docmind.model.local.dao.MessageDao
 import com.example.docmind.model.local.dao.MessageCitationDao
 import com.example.docmind.model.local.dao.UserDao
+import com.example.docmind.model.local.dao.QuizAttemptDao
 import com.example.docmind.model.local.entity.ConversationDocumentEntity
 import com.example.docmind.model.local.entity.ConversationEntity
 import com.example.docmind.model.local.entity.DocumentChunkEntity
@@ -20,6 +21,8 @@ import com.example.docmind.model.local.entity.DocumentSummaryEntity
 import com.example.docmind.model.local.entity.MessageEntity
 import com.example.docmind.model.local.entity.MessageCitationEntity
 import com.example.docmind.model.local.entity.UserEntity
+import com.example.docmind.model.local.entity.QuizAttemptEntity
+import com.example.docmind.model.local.entity.QuizAttemptSourceEntity
 
 @Database(
     entities = [
@@ -27,12 +30,14 @@ import com.example.docmind.model.local.entity.UserEntity
         DocumentEntity::class,
         DocumentChunkEntity::class,
         DocumentSummaryEntity::class,
+        QuizAttemptEntity::class,
+        QuizAttemptSourceEntity::class,
         ConversationEntity::class,
         ConversationDocumentEntity::class,
         MessageEntity::class,
         MessageCitationEntity::class,
     ],
-    version = 4,
+    version = 6,
     exportSchema = true
 )
 abstract class DocMindDatabase : RoomDatabase() {
@@ -41,6 +46,7 @@ abstract class DocMindDatabase : RoomDatabase() {
     abstract fun documentDao(): DocumentDao
     abstract fun documentChunkDao(): DocumentChunkDao
     abstract fun documentSummaryDao(): DocumentSummaryDao
+    abstract fun quizAttemptDao(): QuizAttemptDao
     abstract fun conversationDao(): ConversationDao
     abstract fun conversationDocumentDao(): ConversationDocumentDao
     abstract fun messageDao(): MessageDao
@@ -74,6 +80,37 @@ abstract class DocMindDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS QuizAttempts (quizId INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, userId INTEGER NOT NULL, documentId INTEGER NOT NULL, documentNameSnapshot TEXT NOT NULL, questionsPayload TEXT NOT NULL, answersPayload TEXT NOT NULL, sourceFingerprint TEXT NOT NULL, sourceVersion TEXT NOT NULL, createdAt INTEGER NOT NULL, submittedAt INTEGER, FOREIGN KEY(userId) REFERENCES Users(userId) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(documentId) REFERENCES Documents(documentId) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_QuizAttempts_userId ON QuizAttempts(userId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_QuizAttempts_documentId ON QuizAttempts(documentId)")
+            }
+        }
+
+        private fun installQuizSourceTrigger(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            db.execSQL("CREATE TRIGGER IF NOT EXISTS delete_quiz_on_source_delete AFTER DELETE ON QuizAttemptSources BEGIN DELETE FROM QuizAttempts WHERE quizId = OLD.quizId; END")
+        }
+
+        val QUIZ_SOURCE_CALLBACK = object : Callback() {
+            override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                installQuizSourceTrigger(db)
+            }
+
+            override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                installQuizSourceTrigger(db)
+            }
+        }
+
+        val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS QuizAttemptSources (quizId INTEGER NOT NULL, documentId INTEGER NOT NULL, documentNameSnapshot TEXT NOT NULL, sourceFingerprint TEXT NOT NULL, sourceVersion TEXT NOT NULL, PRIMARY KEY(quizId, documentId), FOREIGN KEY(quizId) REFERENCES QuizAttempts(quizId) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(documentId) REFERENCES Documents(documentId) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_QuizAttemptSources_documentId ON QuizAttemptSources(documentId)")
+                db.execSQL("INSERT INTO QuizAttemptSources (quizId, documentId, documentNameSnapshot, sourceFingerprint, sourceVersion) SELECT quizId, documentId, documentNameSnapshot, sourceFingerprint, sourceVersion FROM QuizAttempts")
+                installQuizSourceTrigger(db)
+            }
+        }
+
         @Volatile
         private var INSTANCE: DocMindDatabase? = null
 
@@ -84,7 +121,8 @@ abstract class DocMindDatabase : RoomDatabase() {
                     DocMindDatabase::class.java,
                     "docmind_database.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addCallback(QUIZ_SOURCE_CALLBACK)
                     .build()
                 INSTANCE = instance
                 instance
