@@ -290,4 +290,4 @@ CI cho PR vào `develop/main` chạy build debug, unit test Android/backend, lin
 
 Tạo nhánh từ `develop`, giữ thay đổi đúng phạm vi, chạy kiểm tra liên quan và mở PR về `develop`. Mô tả hành vi/cách xác minh, kèm ảnh nếu thay đổi UI. Không commit API key, `.env` hoặc dữ liệu cá nhân.
 
-**Giấy phép:** kho mã hiện chưa có tệp `LICENSE`; chưa công bố giấy phép sử dụng.
+**Giấy phép:** dự án được phát hành theo [MIT License](LICENSE). Copyright (c) 2026 TUDONG05. Các thư viện và dịch vụ bên thứ ba tuân theo giấy phép, điều khoản riêng.
