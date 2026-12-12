@@ -9,6 +9,7 @@ import com.example.docmind.model.local.entity.ConversationDocumentEntity
 import com.example.docmind.model.local.entity.ConversationEntity
 import com.example.docmind.model.local.entity.DocumentChunkEntity
 import com.example.docmind.model.local.entity.DocumentEntity
+import com.example.docmind.model.local.entity.DocumentSummaryEntity
 import com.example.docmind.model.local.entity.MessageEntity
 import com.example.docmind.model.local.entity.MessageCitationEntity
 import com.example.docmind.model.source.CitedSourceSnapshot
@@ -33,6 +34,7 @@ class DocMindRepository(private val database: DocMindDatabase) {
     private val userDao = database.userDao()
     private val documentDao = database.documentDao()
     private val chunkDao = database.documentChunkDao()
+    private val summaryDao = database.documentSummaryDao()
     private val conversationDao = database.conversationDao()
     private val convDocDao = database.conversationDocumentDao()
     private val messageDao = database.messageDao()
@@ -170,16 +172,16 @@ class DocMindRepository(private val database: DocMindDatabase) {
         }
     }
 
-    private fun resolveQaScope(context: CompleteConversation, owned: List<DocumentEntity>): CompleteConversation {
+    private fun resolveQaScope(context: CompleteConversation, owned: List<DocumentEntity>, includeUnindexed: Boolean = false): CompleteConversation {
         require(context.documents.all { it.userId == context.conversation.userId })
         return if (context.conversation.allDocuments) context.copy(
-            documents = owned.filter { it.processingStatus == "INDEXED" }) else context
+            documents = owned.filter { includeUnindexed || it.processingStatus == "INDEXED" }) else context
     }
 
-    suspend fun qaContext(userId: Long, conversationId: Long): CompleteConversation = database.withTransaction {
+    suspend fun qaContext(userId: Long, conversationId: Long, includeUnindexed: Boolean = false): CompleteConversation = database.withTransaction {
         val context = conversationDao.getCompleteConversation(conversationId).first()
         require(context != null && context.conversation.userId == userId)
-        resolveQaScope(context, documentDao.getDocumentsByUserId(userId).first())
+        resolveQaScope(context, documentDao.getDocumentsByUserId(userId).first(), includeUnindexed)
     }
 
     suspend fun replaceQaIndex(userId: Long, documentId: Long, chunks: List<DocumentChunkEntity>,
@@ -242,9 +244,9 @@ class DocMindRepository(private val database: DocMindDatabase) {
 
     suspend fun completeQaAnswer(userId: Long, conversationId: Long, questionId: Long, answer: String,
         expectedScopeRevision: Long? = null, expectedDocumentIds: Set<Long>? = null,
-        citations: List<CitedSourceSnapshot> = emptyList()) {
+        citations: List<CitedSourceSnapshot> = emptyList(), includeUnindexed: Boolean = false) {
         database.withTransaction {
-            val context = qaContext(userId, conversationId)
+            val context = qaContext(userId, conversationId, includeUnindexed)
             val last = context.messages.maxByOrNull { it.messageId }
             require(expectedScopeRevision == null || context.conversation.scopeRevision == expectedScopeRevision)
             require(expectedDocumentIds == null || context.documents.map { it.documentId }.toSet().containsAll(expectedDocumentIds))
@@ -350,6 +352,36 @@ class DocMindRepository(private val database: DocMindDatabase) {
 
     suspend fun findOwnedDocument(userId: Long, documentId: Long): DocumentEntity? =
         documentDao.getDocumentById(documentId).first()?.takeIf { it.userId == userId }
+
+    suspend fun getDocumentSummary(userId: Long, documentId: Long): DocumentSummaryEntity? =
+        database.withTransaction {
+            if (findOwnedDocument(userId, documentId) == null) return@withTransaction null
+            summaryDao.findByDocumentId(documentId)
+        }
+
+    suspend fun saveDocumentSummary(
+        userId: Long,
+        documentId: Long,
+        summaryText: String,
+        keyPointsPayload: String,
+        sourceFingerprint: String,
+        sourceVersion: String,
+        languageTag: String,
+        generatedAt: Long
+    ): DocumentSummaryEntity = database.withTransaction {
+        ownedDocument(userId, documentId)
+        val entity = DocumentSummaryEntity(
+            documentId = documentId,
+            summaryText = summaryText,
+            keyPointsPayload = keyPointsPayload,
+            sourceFingerprint = sourceFingerprint,
+            sourceVersion = sourceVersion,
+            languageTag = languageTag,
+            generatedAt = generatedAt
+        )
+        summaryDao.upsertSummary(entity)
+        entity
+    }
 
     // --- Message Operations ---
     suspend fun insertMessage(message: MessageEntity): Long = messageDao.insertMessage(message)

@@ -22,6 +22,7 @@ class ApiError(val status: HttpStatusCode, val code: String) : Exception(code)
 interface Gateway {
     suspend fun embed(request: JsonObject): JsonObject
     suspend fun answer(request: JsonObject): JsonObject
+    suspend fun summarize(request: JsonObject): JsonObject
 }
 
 fun main() {
@@ -92,6 +93,26 @@ fun Application.qaModule(gateway: Gateway? = null, environment: (String) -> Stri
                 call.respondJson(service.answer(body))
             } finally { permits.release() }
         }
+        post("/summarize") {
+            if (!permits.tryAcquire()) throw ApiError(HttpStatusCode.TooManyRequests, "busy")
+            try {
+                val body = call.readJson(maxBytes = 16 * 1024 * 1024)
+                val title = body.requiredText("title")
+                val content = body.requiredText("content")
+                val language = body["language"]?.let { element ->
+                    if (element is JsonNull) null else {
+                        val value = element as? JsonPrimitive
+                        require(value != null && value.isString && value.content in setOf("vi", "en", "auto"))
+                        value.content
+                    }
+                }
+                require(title.isNotBlank() && title.length <= 300)
+                if (content.length > DocumentSummarizer.MAX_DOCUMENT_CHARS) throw ApiError(HttpStatusCode.PayloadTooLarge, "large")
+                require(content.isNotBlank())
+                if (language != null) require(language in setOf("vi", "en", "auto"))
+                call.respondJson(service.summarize(body))
+            } finally { permits.release() }
+        }
     }
 }
 
@@ -101,14 +122,16 @@ private fun JsonObject.requiredText(key: String): String {
     return value.content
 }
 
-private suspend fun ApplicationCall.smallJson(): JsonObject {
+private suspend fun ApplicationCall.smallJson(): JsonObject = readJson(maxBytes = 262_144)
+
+private suspend fun ApplicationCall.readJson(maxBytes: Int): JsonObject {
     val channel = receiveChannel()
     val output = ByteArrayOutputStream()
     val buffer = ByteArray(8192)
     while (true) {
         val count = channel.readAvailable(buffer, 0, buffer.size)
         if (count < 0) break
-        if (output.size() + count > 262_144) throw ApiError(HttpStatusCode.PayloadTooLarge, "large")
+        if (output.size() + count > maxBytes) throw ApiError(HttpStatusCode.PayloadTooLarge, "large")
         output.write(buffer, 0, count)
     }
     return Json.parseToJsonElement(output.toString("UTF-8")).jsonObject

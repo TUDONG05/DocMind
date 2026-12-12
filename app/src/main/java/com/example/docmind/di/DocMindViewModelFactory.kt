@@ -29,7 +29,7 @@ class DocMindViewModelFactory(application: Application) : ViewModelProvider.Fact
             when (modelClass) {
                 DocMindViewModel::class.java -> DocMindViewModel(repository, sessionManager, session, messages, avatarStorage)
                 ChatViewModel::class.java -> ChatViewModel(repository, qaService, session, messages, qaCancellation)
-                DocumentsViewModel::class.java -> DocumentsViewModel(repository, indexer, session, messages, qaCancellation)
+                DocumentsViewModel::class.java -> DocumentsViewModel(repository, indexer, session, messages, qaCancellation, summaryService)
                 com.example.docmind.viewmodel.SourceViewerViewModel::class.java ->
                     com.example.docmind.viewmodel.SourceViewerViewModel(citationResolver::resolve, session)
                 else -> throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")

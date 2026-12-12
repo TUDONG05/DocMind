@@ -27,10 +27,15 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.docmind.viewmodel.DocumentStatusFilter
+import com.example.docmind.viewmodel.DocumentSummaryUiState
 import com.example.docmind.viewmodel.DocumentFormatFilter
 import com.example.docmind.viewmodel.filterDocuments
 import androidx.compose.material.icons.filled.Clear
@@ -80,7 +85,11 @@ fun DocumentsScreen(
     indexProgress: Map<Long, DocumentIndexProgress>,
     onIndexDocument: (DocumentEntity) -> Unit,
     onUploadDocumentUri: (Uri) -> Unit,
-    onDeleteDocument: (DocumentEntity) -> Unit
+    onDeleteDocument: (DocumentEntity) -> Unit,
+    summaryState: DocumentSummaryUiState = DocumentSummaryUiState(),
+    onSummarizeDocument: (DocumentEntity) -> Unit = {},
+    onRegenerateSummary: () -> Unit = {},
+    onDismissSummary: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val unsupportedPreviewMessage = stringResource(R.string.unsupported_preview)
@@ -304,6 +313,7 @@ fun DocumentsScreen(
                             indexProgress = indexProgress[doc.documentId]
                                 ?: DocumentIndexProgress.fromStored(doc.processingStatus),
                             onIndex = { onIndexDocument(doc) },
+                            onSummarize = { onSummarizeDocument(doc) },
                             onView = {
                                 val name = doc.fileName.lowercase()
                                 val type = doc.fileType.lowercase()
@@ -385,6 +395,14 @@ fun DocumentsScreen(
 
     documentToViewExcel?.let { doc ->
         ExcelViewerDialog(document = doc, onDismiss = { documentToViewExcel = null })
+    }
+
+    if (summaryState.document != null) {
+        DocumentSummaryDialog(
+            state = summaryState,
+            onRegenerate = onRegenerateSummary,
+            onDismiss = onDismissSummary
+        )
     }
 }
 
@@ -479,11 +497,13 @@ private fun DocumentIndexStatus(progress: DocumentIndexProgress, onIndex: () -> 
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DocumentItemCard(
     document: DocumentEntity,
     indexProgress: DocumentIndexProgress,
     onIndex: () -> Unit,
+    onSummarize: () -> Unit,
     onView: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -561,11 +581,22 @@ fun DocumentItemCard(
             Spacer(modifier = Modifier.height(10.dp))
             DocumentIndexStatus(indexProgress, onIndex)
 
-            Row(
+            Spacer(modifier = Modifier.height(4.dp))
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                FilledTonalButton(
+                    onClick = onSummarize,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.height(36.dp)
+                ) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(stringResource(R.string.summarize_document), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+
                 OutlinedButton(
                     onClick = onView,
                     shape = RoundedCornerShape(8.dp),
@@ -573,10 +604,8 @@ fun DocumentItemCard(
                 ) {
                     Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(R.string.view_document))
+                    Text(stringResource(R.string.view_document), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-
-                Spacer(modifier = Modifier.width(8.dp))
 
                 IconButton(
                     onClick = onDelete,

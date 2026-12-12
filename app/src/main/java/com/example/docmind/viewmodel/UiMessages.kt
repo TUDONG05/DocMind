@@ -22,4 +22,19 @@ class UiMessages(context: Context) {
         if (!locales.isEmpty) configuration.setLocales(LocaleList.forLanguageTags(locales.toLanguageTags()))
         return appContext.createConfigurationContext(configuration).getString(id, *args)
     }
+
+    fun preferredLanguageTag(): String {
+        val appLocales = AppCompatDelegate.getApplicationLocales()
+        val tag = if (!appLocales.isEmpty) {
+            appLocales[0]?.language.orEmpty()
+        } else {
+            val configLocales = appContext.resources.configuration.locales
+            if (!configLocales.isEmpty) configLocales[0]?.language.orEmpty() else ""
+        }
+        return when (tag.lowercase()) {
+            "vi" -> "vi"
+            "en" -> "en"
+            else -> "auto"
+        }
+    }
 }

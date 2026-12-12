@@ -21,7 +21,7 @@ class CitationMigrationTest {
             val legacyAnswer = "Nội dung trả lời [1].\n\nNguồn tài liệu:\n[1] saved.md\nSaved evidence"
             LegacyDatabaseFixture.create(context, name, version, assistantContent = legacyAnswer)
             val database = Room.databaseBuilder(context, DocMindDatabase::class.java, name)
-                .addMigrations(DocMindDatabase.MIGRATION_1_2, DocMindDatabase.MIGRATION_2_3).build()
+                .addMigrations(DocMindDatabase.MIGRATION_1_2, DocMindDatabase.MIGRATION_2_3, DocMindDatabase.MIGRATION_3_4).build()
             try {
                 val repository = DocMindRepository(database)
                 assertEquals("Saved user", repository.findUserById(1)!!.fullName)
@@ -34,7 +34,8 @@ class CitationMigrationTest {
                 assertNull(repository.ownedDocument(1, 1).sourceFingerprint)
                 assertEquals(0L, repository.ownedDocument(1, 1).indexRevision)
                 assertTrue(repository.getCitationsByConversationId(1).first().isEmpty())
-                assertEquals(3, database.openHelper.readableDatabase.version)
+                assertNull(repository.getDocumentSummary(1, 1))
+                assertEquals(4, database.openHelper.readableDatabase.version)
                 val cursor = database.openHelper.readableDatabase.query("PRAGMA foreign_key_check")
                 cursor.use { assertFalse(it.moveToNext()) }
             } finally {

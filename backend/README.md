@@ -43,9 +43,21 @@ Release không có URL mặc định và không cho HTTP.
 3. Tài liệu cũ có nút Tạo embedding; lỗi hoặc gián đoạn có nút Thử lại. Đóng tiến trình app khi đang xử lý sẽ báo gián đoạn ở lần mở tiếp theo.
 4. Nhấn tạo hội thoại để hỏi ngay trên tất cả tài liệu đã embedding của tài khoản. Mục Phạm vi tài liệu trong chat cho phép chọn riêng hoặc quay về Tất cả; lựa chọn được lưu theo từng hội thoại. Tài liệu mới xử lý xong tự xuất hiện trong phạm vi Tất cả.
    Khi đổi phạm vi hoặc xóa tài liệu, lịch sử cũ vẫn hiển thị nhưng không được gửi làm ngữ cảnh AI cho phạm vi mới. Hội thoại cũ giữ các tài liệu đã chọn; dữ liệu v1 được nâng cấp bằng migration, không xóa dữ liệu.
-5. Câu trả lời có danh sách nguồn và trích đoạn. Khi lỗi có thể thử lại câu hỏi cũ.
+5. Câu trả lời hỏi đáp có danh sách nguồn và trích đoạn. Khi lỗi có thể thử lại câu hỏi cũ.
+6. Trong chat, gửi “tóm tắt”, “hãy tóm tắt tài liệu này” hoặc “summarize” để gọi luồng tóm tắt toàn bộ thay vì truy hồi vài đoạn.
+   Nếu phạm vi có nhiều tài liệu, gửi “tóm tắt tên_tệp.pdf”, chọn một tài liệu trong Phạm vi tài liệu,
+   hoặc gửi “tóm tắt tất cả tài liệu” để nhận tóm tắt riêng từng tệp (tối đa 10 tệp/lần).
+   Khi chưa rõ tệp nào, chatbot yêu cầu chọn, không tự đoán. Chỉ truy cập tài liệu thuộc tài khoản và phạm vi hội thoại.
+   Với phạm vi Tất cả, tóm tắt đọc cả tài liệu chưa embedding; hỏi đáp thông thường vẫn chỉ dùng tài liệu đã embedding.
+   Kết quả gồm tên tệp, tổng quan và kiến thức trọng tâm, được lưu vào lịch sử chat và dùng chung cache với nút Tóm tắt AI.
+   Bản tóm tắt không có trích dẫn theo đoạn/trang; tên tệp xác định tài liệu đã tổng hợp.
 
-Giới hạn mỗi tài liệu: 15 MiB, 300 trang PDF, 200 đoạn, 200.000 ký tự sau chia đoạn.
+Giới hạn embedding mỗi tài liệu: 15 MiB, 300 trang PDF, 200 đoạn, 200.000 ký tự sau chia đoạn.
+Tóm tắt AI có giới hạn riêng: 15 MiB, 300 trang PDF, 2.000.000 ký tự văn bản (bao gồm nhãn ô XLSX).
+Tài liệu trên 30.000 ký tự được chia theo đoạn/câu, tóm tắt từng phần rồi tổng hợp nhiều tầng nếu cần.
+Không cắt bỏ phần cuối; tài liệu vượt giới hạn sẽ báo lỗi. Tài liệu dài cần nhiều lượt Gemini và có thể mất vài phút.
+Backend giới hạn toàn bộ tác vụ tóm tắt ở 15 phút; app chờ tối đa 16 phút. Lỗi bất kỳ phần nào không lưu bản tóm tắt dở dang.
+Bản tóm tắt cũ tự được tạo lại một lần để sử dụng luồng mới.
 DOCX/XLSX giới hạn thêm kích thước XML giải nén. Chưa có OCR, chưa đọc DOC/XLS cũ.
 XLSX dùng giá trị đã lưu của ô, không tính lại công thức. DOCX/XLSX không gán số trang giả.
 Tài liệu không đủ căn cứ hoặc không có đoạn tương đồng sẽ trả thông báo không tìm thấy thông tin.
@@ -58,6 +70,8 @@ Không coi câu trả lời của LLM là bằng chứng nếu mô hình không 
   Tối đa 16 đoạn/batch, 1.200 ký tự/đoạn (query 4.000); trả model/version, dimensions, vectors.
 - POST /answer: `{question, history: [{role, content}], sources: [{id, text}]}`.
   Tối đa 6 nguồn, 8 tin lịch sử; trả `{answer, sourceIds, grounded}`.
+- POST /summarize: `{title, content, language: "vi" | "en" | "auto"}`; trả `{summary, keyPoints}`.
+  Tối đa 2.000.000 ký tự nội dung, body JSON tối đa 16 MiB. Tài liệu ngắn chỉ gọi Gemini một lần.
 - Lỗi: JSON `{code}`, không trả raw lỗi Gemini hoặc bí mật.
 - Khóa cùng model cấu hình ở backend; đổi model embedding tự làm mới chỉ mục, không trộn không gian vector.
 

@@ -77,6 +77,7 @@ fun DocMindApp() {
 
     val userDocs by documentsViewModel.userDocuments.collectAsStateWithLifecycle()
     val indexProgress by documentsViewModel.documentIndexProgress.collectAsStateWithLifecycle()
+    val summaryState by documentsViewModel.summaryState.collectAsStateWithLifecycle()
     val userConvs by chatViewModel.userConversations.collectAsStateWithLifecycle()
     val selectedConvId by chatViewModel.selectedConversationId.collectAsStateWithLifecycle()
     val qaStates by chatViewModel.qaStates.collectAsStateWithLifecycle()
@@ -288,7 +289,11 @@ fun DocMindApp() {
                         },
                         onDeleteDocument = { doc ->
                             documentsViewModel.deleteDocument(doc)
-                        }
+                        },
+                        summaryState = summaryState,
+                        onSummarizeDocument = documentsViewModel::openSummary,
+                        onRegenerateSummary = documentsViewModel::regenerateSummary,
+                        onDismissSummary = documentsViewModel::dismissSummary
                     )
                 }
 

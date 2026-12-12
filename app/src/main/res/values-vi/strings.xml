@@ -274,4 +274,22 @@
     <string name="qa_reindex_required">Tài liệu cần tạo lại embedding để định vị nguồn. Mở mục Tài liệu và chọn tạo lại embedding.</string>
     <string name="source_line">Dòng %1$d</string>
     <string name="source_table_cell">Bảng %1$d · hàng %2$d · cột %3$d</string>
+    <string name="summarize_document">Tóm tắt AI</string>
+    <string name="summary_dialog_title">Tóm tắt tài liệu</string>
+    <string name="summary_generating">Gemini đang đọc và tóm tắt toàn bộ tài liệu…</string>
+    <string name="summary_privacy">Toàn bộ văn bản trích xuất từ tài liệu được gửi tới dịch vụ Gemini để tóm tắt.</string>
+    <string name="summary_overview_title">Tóm tắt tổng quan</string>
+    <string name="summary_key_points_title">Kiến thức trọng tâm</string>
+    <string name="summary_regenerate">Tạo lại tóm tắt</string>
+    <string name="summary_copy">Sao chép tóm tắt</string>
+    <string name="summary_copied">Đã sao chép bản tóm tắt</string>
+    <string name="summary_cached_label">Đã lưu trên thiết bị · %1$s</string>
+    <string name="summary_fresh_label">Vừa tạo · %1$s</string>
+    <string name="summary_ai_disclaimer">Nội dung do AI tổng hợp từ văn bản trích xuất của tài liệu; hãy đối chiếu lại với tài liệu gốc khi cần độ chính xác cao.</string>
+    <string name="summary_request_error">Chưa thể tóm tắt tài liệu. Hãy kiểm tra kết nối và thử lại.</string>
+    <string name="summary_large_document">Tài liệu vượt giới hạn xử lý tóm tắt (tối đa 15 MiB, 300 trang PDF, 2.000.000 ký tự).</string>
+    <string name="summary_unsupported">Tính năng tóm tắt hỗ trợ PDF có văn bản, DOCX, XLSX, TXT và Markdown (.md).</string>
+    <string name="chat_summary_choose_document">Hãy gửi “tóm tắt tên_tệp” với tên tệp bên dưới, chọn một tài liệu trong Phạm vi tài liệu, hoặc gửi “tóm tắt tất cả tài liệu” để nhận bản tóm tắt riêng từng tệp.</string>
+    <string name="chat_summary_no_documents">Hãy tải tài liệu lên hoặc cập nhật Phạm vi tài liệu trước khi yêu cầu tóm tắt.</string>
+    <string name="chat_summary_limit">Mỗi lần chỉ tóm tắt tối đa 10 tài liệu. Hãy thu hẹp Phạm vi tài liệu và thử lại.</string>
 </resources>
