@@ -1,6 +1,7 @@
 package com.example.docmind.model.qa
 
 import com.example.docmind.model.repository.DocMindRepository
+import com.example.docmind.model.source.CitedSourceSnapshot
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext
 
@@ -22,20 +23,26 @@ class DocumentQaService(
         val model = query.model + "|chunk-v1"
         val candidates = mutableListOf<VectorChunk>()
         val sourcesById = mutableMapOf<String, QaSource>()
+        val snapshots = mutableMapOf<String, CitedSourceSnapshot>()
         for (doc in context.documents) {
             coroutineContext.ensureActive()
             val chunks = indexer.ensureIndexed(userId, doc.documentId, query.model, queryVector.size)
+            val indexedDocument = repository.ownedDocument(userId, doc.documentId)
             chunks.forEach { chunk ->
                 val id = "d${doc.documentId}:c${chunk.chunkIndex}"
                 candidates += VectorChunk(id, chunk.content, RagMath.decode(chunk.embedding!!), model)
                 sourcesById[id] = QaSource(id,
                     doc.fileName + (chunk.pageNumber?.let { " (p. $it)" } ?: ""), chunk.content)
+                snapshots[id] = CitedSourceSnapshot(id, doc.documentId, chunk.chunkIndex,
+                    indexedDocument.indexRevision, doc.fileName, chunk.content,
+                    chunk.sourceFingerprint, chunk.sourceVersion, chunk.locatorPayload)
             }
             val top = RagMath.retrieve(queryVector, model, candidates)
             candidates.clear()
             candidates.addAll(top)
             val retained = top.map { it.id }.toSet()
             sourcesById.keys.retainAll(retained)
+            snapshots.keys.retainAll(retained)
         }
         val selected = RagMath.retrieve(queryVector, model, candidates).map { sourcesById.getValue(it.id) }
         onProgress(false)
@@ -49,16 +56,15 @@ class DocumentQaService(
             val cited = result.sourceIds.distinct().map { id -> sourcesById.getValue(id) }
             var answerText = result.answer
             cited.forEachIndexed { index, source -> answerText = answerText.replace("[${source.id}]", "[${index + 1}]") }
-            answerText + "\n\n" + sourcesTitle + ":\n" + cited.mapIndexed { index, source ->
-                "[${index + 1}] ${source.label}\n${source.text.take(280)}"
-            }.joinToString("\n\n")
+            answerText
         }
         coroutineContext.ensureActive()
         val current = repository.qaContext(userId, conversationId)
         require(current.conversation.scopeRevision == context.conversation.scopeRevision)
         require(current.documents.map { it.documentId }.toSet().containsAll(context.documents.map { it.documentId }))
         repository.completeQaAnswer(userId, conversationId, questionId, answer,
-            context.conversation.scopeRevision, context.documents.map { it.documentId }.toSet())
+            context.conversation.scopeRevision, context.documents.map { it.documentId }.toSet(),
+            if (result.grounded) result.sourceIds.distinct().map { snapshots.getValue(it) } else emptyList())
         return answer
     }
 }

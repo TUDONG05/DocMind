@@ -91,6 +91,7 @@ fun DocumentsScreen(
     var documentToViewPdf by remember { mutableStateOf<DocumentEntity?>(null) }
     var documentToViewWord by remember { mutableStateOf<DocumentEntity?>(null) }
     var documentToViewExcel by remember { mutableStateOf<DocumentEntity?>(null) }
+    var documentToViewText by remember { mutableStateOf<DocumentEntity?>(null) }
 
     // Storage Access Framework Document Picker Launcher supporting PDF, Word, Excel
     val safPickerLauncher = rememberLauncherForActivityResult(
@@ -308,6 +309,7 @@ fun DocumentsScreen(
                                 val type = doc.fileType.lowercase()
                                 Log.d("DocMindDebug", "DocumentsScreen - onView clicked: fileName=${doc.fileName}, fileType=${doc.fileType}")
                                 when {
+                                    name.endsWith(".txt") || name.endsWith(".md") || type.startsWith("text/") -> documentToViewText = doc
                                     name.endsWith(".pdf") || type.contains("pdf") -> {
                                         Log.d("DocMindDebug", "DocumentsScreen - Dispatched to PDF Viewer")
                                         documentToViewPdf = doc
@@ -370,6 +372,9 @@ fun DocumentsScreen(
     }
 
     // Viewers
+    documentToViewText?.let { doc ->
+        com.example.docmind.view.source.DocumentSourceLoader(doc, { documentToViewText = null })
+    }
     documentToViewPdf?.let { doc ->
         PdfViewerDialog(document = doc, onDismiss = { documentToViewPdf = null })
     }
@@ -454,7 +459,8 @@ private fun DocumentIndexStatus(progress: DocumentIndexProgress, onIndex: () -> 
         if (progress.stage == IndexStage.FAILED) {
             val error = when (progress.errorCode) {
                 "configuration" -> R.string.qa_configuration
-                "quota" -> R.string.qa_quota
+                "reindex" -> R.string.qa_reindex_required
+            "quota" -> R.string.qa_quota
                 "empty" -> R.string.qa_empty_document
                 "unsupported" -> R.string.qa_unsupported
                 "large" -> R.string.qa_large_document

@@ -24,6 +24,7 @@ class DocMindContainer private constructor(application: Application) {
     private val api = QaApiClient(BuildConfig.QA_BASE_URL, BuildConfig.DEBUG)
     val indexer = DocumentIndexer(repository, extractor, api)
     val qaService = DocumentQaService(repository, extractor, api, indexer)
+    val citationResolver = com.example.docmind.model.source.CitationResolver(repository, session, application)
 
     companion object {
         @Volatile private var instance: DocMindContainer? = null

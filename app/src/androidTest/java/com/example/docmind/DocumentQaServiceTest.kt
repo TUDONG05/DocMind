@@ -16,6 +16,63 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class DocumentQaServiceTest {
+    @Test fun rejectsUnknownSourcesDeduplicatesKnownSourcesAndOmitsUngroundedEvidence() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File.createTempFile("qa-trust-boundary-", ".txt", context.cacheDir)
+            .apply { writeText("Thời hạn nộp báo cáo là 30 ngày.") }
+        val db = Room.inMemoryDatabaseBuilder(context, DocMindDatabase::class.java).build()
+        try {
+            val repo = DocMindRepository(db)
+            val user = repo.insertUser(UserEntity(fullName = "Trust", email = "trust@service.test",
+                passwordHash = "x", createdAt = "now"))
+            val document = repo.insertDocument(DocumentEntity(userId = user, fileName = file.name,
+                filePath = file.absolutePath, fileType = "text/plain", fileSize = file.length(),
+                processingStatus = "READY", uploadDate = 1))
+            val conversation = repo.insertConversation(ConversationEntity(userId = user,
+                title = "Trust", createdAt = 1, updatedAt = 1))
+            repo.linkDocumentToConversation(conversation, document)
+            var mode = 0
+            val api = object : QaApi {
+                override suspend fun embed(texts: List<String>, query: Boolean) =
+                    EmbeddingBatch("test|2|v1", texts.map { floatArrayOf(1f, 0f) })
+
+                override suspend fun answer(question: String, history: List<QaHistory>, sources: List<QaSource>): QaAnswer {
+                    val known = sources.single().id
+                    return when (mode) {
+                        0 -> QaAnswer("Untrusted answer [d999999:c0]", listOf("d999999:c0"), true)
+                        1 -> QaAnswer("30 ngày. [$known]", listOf(known, known), true)
+                        else -> QaAnswer("Unsupported model answer", listOf(known), false)
+                    }
+                }
+            }
+            val service = DocumentQaService(repo, DocumentTextExtractor(context), api)
+            var questionId: Long? = null
+            val rejected = runCatching {
+                service.ask(user, conversation, "Thời hạn?", null, "Nguồn", "Không có căn cứ",
+                    { questionId = it }, {})
+            }.exceptionOrNull()
+            assertTrue(rejected is IllegalArgumentException)
+            assertEquals("user", repo.getMessagesByConversationId(conversation).first().single().role)
+            assertTrue(repo.getCitationsByConversationId(conversation).first().isEmpty())
+            mode = 1
+            assertEquals("30 ngày. [1]", service.ask(user, conversation, "Thời hạn?", questionId,
+                "Nguồn", "Không có căn cứ", {}, {}))
+            val citation = repo.getCitationsByConversationId(conversation).first().single()
+            assertEquals(1, citation.ordinal)
+            assertEquals(2, repo.getMessagesByConversationId(conversation).first().size)
+            mode = 2
+            assertEquals("Không có căn cứ", service.ask(user, conversation, "Câu hỏi khác?", null,
+                "Nguồn", "Không có căn cứ", {}, {}))
+            val messages = repo.getMessagesByConversationId(conversation).first()
+            assertEquals(4, messages.size)
+            assertEquals("Không có căn cứ", messages.last().content)
+            assertEquals(listOf(citation), repo.getCitationsByConversationId(conversation).first())
+        } finally {
+            db.close()
+            file.delete()
+        }
+    }
+
     @Test fun failedGenerationRetriesWithoutDuplicatingAndOnlyUsesLinkedSources() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val file = File(context.cacheDir,"qa-service.txt").apply { writeText("Thời hạn nộp báo cáo là 30 ngày.") }
@@ -49,7 +106,11 @@ class DocumentQaServiceTest {
             fail = false
             val result = service.ask(user,conv,"Thời hạn?",id,"Nguồn","Không có căn cứ",{},{})
             assertTrue(result.contains("30 ngày"))
-            assertTrue(result.contains(file.name))
+            assertFalse(result.contains(file.name))
+            val citation = repo.getCitationsByConversationId(conv).first().single()
+            assertEquals(file.name, citation.labelSnapshot)
+            assertEquals(file.readText(), citation.evidenceText)
+            assertNotNull(citation.locatorPayload)
             assertTrue(result.contains("[1]"))
             assertFalse(result.contains("[d$doc:c0]"))
             assertEquals(2,repo.getMessagesByConversationId(conv).first().size)

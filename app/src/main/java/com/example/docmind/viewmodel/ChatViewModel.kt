@@ -16,7 +16,8 @@ class ChatViewModel(
     private val qaService: DocumentQaService,
     private val session: UserSession,
     private val messages: UiMessages,
-    private val qaCancellation: QaCancellation
+    private val qaCancellation: QaCancellation,
+    private val savedState: androidx.lifecycle.SavedStateHandle = androidx.lifecycle.SavedStateHandle()
 ) : ViewModel() {
     private val _currentUser get() = session.currentUser
     private val sessionGeneration get() = session.generation
@@ -47,6 +48,9 @@ class ChatViewModel(
     private val _selectedConversationDetails = MutableStateFlow<CompleteConversation?>(null)
     val selectedConversationDetails = _selectedConversationDetails.asStateFlow()
 
+    private val _selectedCitations = MutableStateFlow<List<MessageCitationEntity>>(emptyList())
+    val selectedCitations = _selectedCitations.asStateFlow()
+
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeSessionData() {
         viewModelScope.launch {
@@ -72,6 +76,9 @@ class ChatViewModel(
     }
 
     fun selectConversation(id: Long?) {
+        savedState["chat.owner"] = session.currentUser.value?.userId
+        savedState["chat.conversation"] = id
+        _selectedCitations.value = emptyList()
         _selectedConversationDetails.value = null
         _selectedConversationId.value = id
     }
@@ -116,7 +123,7 @@ class ChatViewModel(
 
                 coroutineContext.ensureActive()
                 if (_currentUser.value?.userId == user.userId && generation == sessionGeneration) {
-                    _selectedConversationId.value = convId
+                    selectConversation(convId)
                     messages.show(message(R.string.conversation_created))
                     onCreated(convId)
                 }
@@ -191,6 +198,7 @@ class ChatViewModel(
     private fun qaErrorMessage(error: Throwable): String {
         val failure = error as? QaFailure
         val resource = when (failure?.code) {
+            "reindex" -> R.string.qa_reindex_required
             "configuration" -> R.string.qa_configuration
             "quota" -> R.string.qa_quota
             "empty" -> R.string.qa_empty_document
@@ -210,7 +218,7 @@ class ChatViewModel(
             try {
                 repository.deleteConversation(conversation)
                 if (_selectedConversationId.value == conversation.conversationId) {
-                    _selectedConversationId.value = null
+                    selectConversation(null)
                 }
                 messages.show(message(R.string.conversation_deleted))
             } catch (e: Exception) {
@@ -220,6 +228,11 @@ class ChatViewModel(
         }
     }
     private fun resetSession() {
+        if (session.currentUser.value != null) {
+            savedState.remove<Long>("chat.owner")
+            savedState.remove<Long>("chat.conversation")
+        }
+        _selectedCitations.value = emptyList()
         _userConversations.value = emptyList()
         _selectedConversationDetails.value = null
         work.coroutineContext.cancelChildren()
@@ -234,7 +247,39 @@ class ChatViewModel(
     }
 
     private val resetSubscription = session.onReset(::resetSession)
-    init { observeSessionData() }
+    init {
+        viewModelScope.launch {
+            session.identity.collect { identity ->
+                val owner = savedState.get<Long>("chat.owner")
+                if (_selectedConversationId.value == null && identity.userId != null && owner == identity.userId) {
+                    _selectedConversationId.value = savedState["chat.conversation"]
+                }
+            }
+        }
+        observeSessionData()
+        observeCitations()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeCitations() {
+        viewModelScope.launch {
+            combine(session.identity, _selectedConversationId, _selectedConversationDetails) { identity, id, detail ->
+                Triple(identity, id, detail)
+            }.flatMapLatest { (identity, id, detail) ->
+                    if (id != null && identity.userId != null &&
+                        detail?.conversation?.conversationId == id &&
+                        detail.conversation.userId == identity.userId) {
+                        repository.getCitationsByConversationId(id).map { Triple(identity, id, it) }
+                    } else flowOf(Triple(identity, id, emptyList()))
+                }.collect { (identity, id, citations) ->
+                    if (identity.generation == session.generation &&
+                        _selectedConversationId.value == id &&
+                        _selectedConversationDetails.value?.conversation?.userId == identity.userId) {
+                        _selectedCitations.value = citations
+                    }
+                }
+        }
+    }
     private val qaSubscription = qaCancellation.register(::cancelQa)
 
     override fun onCleared() {

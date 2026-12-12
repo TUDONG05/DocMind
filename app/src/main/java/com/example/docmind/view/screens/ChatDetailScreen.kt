@@ -78,11 +78,14 @@ fun ChatDetailScreen(
     scopeSaving: Boolean,
     scopeError: String?,
     onClearScopeError: () -> Unit,
-    onUpdateScope: (Boolean, List<Long>, () -> Unit) -> Unit
+    onUpdateScope: (Boolean, List<Long>, () -> Unit) -> Unit,
+    citations: List<com.example.docmind.model.local.entity.MessageCitationEntity> = emptyList(),
+    onOpenCitation: (Long, Long) -> Unit = { _, _ -> },
+    conversationId: Long? = conversationDetails?.conversation?.conversationId
 ) {
-    var inputText by rememberSaveable(conversationDetails?.conversation?.conversationId) { mutableStateOf("") }
-    var showScopeDialog by rememberSaveable(conversationDetails?.conversation?.conversationId) { mutableStateOf(false) }
-    val listState = rememberLazyListState()
+    var inputText by rememberSaveable(conversationId) { mutableStateOf("") }
+    var showScopeDialog by rememberSaveable(conversationId) { mutableStateOf(false) }
+    val listState = androidx.compose.runtime.key(conversationId) { rememberLazyListState() }
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
 
     val messages = conversationDetails?.messages ?: emptyList()
@@ -100,11 +103,13 @@ fun ChatDetailScreen(
             })
     }
 
-    // Auto scroll to latest message when messages list updates
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) {
+    var lastMessageId by rememberSaveable(conversationId) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(messages.maxOfOrNull { it.messageId }) {
+        val latest = messages.maxOfOrNull { it.messageId }
+        if (latest != null && lastMessageId != null && latest != lastMessageId) {
             listState.animateScrollToItem(messages.size - 1)
         }
+        if (latest != null) lastMessageId = latest
     }
 
     Scaffold(
@@ -267,11 +272,19 @@ fun ChatDetailScreen(
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
                                     SelectionContainer { Text(
-                                        text = msg.content,
+                                        text = com.example.docmind.view.source.citationBody(msg.content,
+                                            citations.filter { it.messageId == msg.messageId }) { citationId ->
+                                                onOpenCitation(msg.messageId, citationId)
+                                            },
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = if (isUser) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                                     ) }
                                 }
+                            }
+                            citations.filter { it.messageId == msg.messageId }.sortedBy { it.ordinal }.forEach { citation ->
+                                com.example.docmind.view.source.CitationCard(citation,
+                                    onClick = { onOpenCitation(msg.messageId, citation.citationId) },
+                                    modifier = Modifier.widthIn(max = 320.dp).padding(top = 8.dp))
                             }
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(

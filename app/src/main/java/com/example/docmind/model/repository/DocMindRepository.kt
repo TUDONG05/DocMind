@@ -10,6 +10,9 @@ import com.example.docmind.model.local.entity.ConversationEntity
 import com.example.docmind.model.local.entity.DocumentChunkEntity
 import com.example.docmind.model.local.entity.DocumentEntity
 import com.example.docmind.model.local.entity.MessageEntity
+import com.example.docmind.model.local.entity.MessageCitationEntity
+import com.example.docmind.model.source.CitedSourceSnapshot
+import com.example.docmind.model.source.SourceLocator
 import com.example.docmind.model.local.entity.UserEntity
 import com.example.docmind.model.local.relation.CompleteConversation
 import com.example.docmind.model.local.relation.ConversationWithDocuments
@@ -33,6 +36,7 @@ class DocMindRepository(private val database: DocMindDatabase) {
     private val conversationDao = database.conversationDao()
     private val convDocDao = database.conversationDocumentDao()
     private val messageDao = database.messageDao()
+    private val citationDao = database.messageCitationDao()
 
     // --- User & Auth Operations ---
     suspend fun insertUser(user: UserEntity): Long = userDao.insertUser(user)
@@ -178,14 +182,44 @@ class DocMindRepository(private val database: DocMindDatabase) {
         resolveQaScope(context, documentDao.getDocumentsByUserId(userId).first())
     }
 
-    suspend fun replaceQaIndex(userId: Long, documentId: Long, chunks: List<DocumentChunkEntity>) {
+    suspend fun replaceQaIndex(userId: Long, documentId: Long, chunks: List<DocumentChunkEntity>,
+        expectedIndexRevision: Long? = null) {
         database.withTransaction {
-            require(documentDao.getDocumentById(documentId).first()?.userId == userId)
+            val document = ownedDocument(userId, documentId)
+            require(expectedIndexRevision == null || document.indexRevision == expectedIndexRevision)
             require(chunks.isNotEmpty() && chunks.all { it.documentId == documentId })
+            val fingerprint = chunks.first().sourceFingerprint
+            val version = chunks.first().sourceVersion
+            require(chunks.all { it.sourceFingerprint == fingerprint && it.sourceVersion == version })
+            chunks.forEach { it.locatorPayload?.let(SourceLocator::decode) }
             chunkDao.deleteChunksByDocumentId(documentId)
             chunkDao.insertChunks(chunks)
-            require(documentDao.updateIndexStatus(userId, documentId, "INDEXED") == 1)
+            documentDao.updateDocument(document.copy(processingStatus = "INDEXED",
+                sourceFingerprint = fingerprint, sourceVersion = version,
+                indexRevision = document.indexRevision + 1))
         }
+    }
+
+    suspend fun backfillQaLocators(userId: Long, documentId: Long, expectedIndexRevision: Long,
+        chunks: List<DocumentChunkEntity>): List<DocumentChunkEntity> = database.withTransaction {
+        val document = ownedDocument(userId, documentId)
+        require(document.indexRevision == expectedIndexRevision)
+        val previous = chunkDao.getChunksByDocumentId(documentId).first()
+        require(chunks.size == previous.size && chunks.isNotEmpty())
+        require(chunks.zip(previous).all { (next, old) ->
+            next.copy(locatorPayload = old.locatorPayload, sourceFingerprint = old.sourceFingerprint,
+                sourceVersion = old.sourceVersion) == old
+        })
+        chunks.forEach { chunk ->
+            require(chunk.sourceFingerprint != null && chunk.sourceVersion != null)
+            SourceLocator.decode(requireNotNull(chunk.locatorPayload))
+            chunkDao.updateChunk(chunk)
+        }
+        val first = chunks.first()
+        require(chunks.all { it.sourceFingerprint == first.sourceFingerprint && it.sourceVersion == first.sourceVersion })
+        documentDao.updateDocument(document.copy(sourceFingerprint = first.sourceFingerprint,
+            sourceVersion = first.sourceVersion, indexRevision = document.indexRevision + 1))
+        chunks
     }
 
     suspend fun beginQaQuestion(userId: Long, conversationId: Long, question: String, retryId: Long?, expectedScopeRevision: Long? = null): Long =
@@ -207,16 +241,37 @@ class DocMindRepository(private val database: DocMindDatabase) {
         }
 
     suspend fun completeQaAnswer(userId: Long, conversationId: Long, questionId: Long, answer: String,
-        expectedScopeRevision: Long? = null, expectedDocumentIds: Set<Long>? = null) {
+        expectedScopeRevision: Long? = null, expectedDocumentIds: Set<Long>? = null,
+        citations: List<CitedSourceSnapshot> = emptyList()) {
         database.withTransaction {
             val context = qaContext(userId, conversationId)
             val last = context.messages.maxByOrNull { it.messageId }
             require(expectedScopeRevision == null || context.conversation.scopeRevision == expectedScopeRevision)
             require(expectedDocumentIds == null || context.documents.map { it.documentId }.toSet().containsAll(expectedDocumentIds))
             require(last?.messageId == questionId && last.role == "user" && answer.isNotBlank())
+            require(citations.map { it.sourceId }.distinct().size == citations.size)
+            citations.forEach { citation ->
+                citation.validate()
+                require(context.documents.any { it.documentId == citation.documentId })
+                val document = ownedDocument(userId, citation.documentId)
+                require(document.indexRevision == citation.indexRevision)
+                require(document.sourceFingerprint == citation.sourceFingerprint && document.sourceVersion == citation.sourceVersion)
+                val chunk = chunkDao.getChunksByDocumentId(citation.documentId).first()
+                    .single { it.chunkIndex == citation.chunkIndex }
+                require(chunk.content == citation.evidenceText && chunk.locatorPayload == citation.locatorPayload)
+                require(chunk.sourceFingerprint == citation.sourceFingerprint && chunk.sourceVersion == citation.sourceVersion)
+            }
             val now = System.currentTimeMillis()
-            messageDao.insertMessage(MessageEntity(conversationId = conversationId,
+            val messageId = messageDao.insertMessage(MessageEntity(conversationId = conversationId,
                 role = "assistant", content = answer, createdAt = now))
+            citationDao.insertCitations(citations.mapIndexed { index, citation ->
+                MessageCitationEntity(messageId = messageId, ordinal = index + 1,
+                    documentId = citation.documentId, labelSnapshot = citation.label,
+                    evidenceText = citation.evidenceText, sourceFingerprint = citation.sourceFingerprint,
+                    sourceVersion = citation.sourceVersion,
+                    locatorVersion = citation.locatorPayload?.let { SourceLocator.decode(it).version },
+                    locatorPayload = citation.locatorPayload)
+            })
             conversationDao.updateConversation(context.conversation.copy(updatedAt = now))
         }
     }
@@ -286,6 +341,15 @@ class DocMindRepository(private val database: DocMindDatabase) {
 
     fun getDocumentsForConversation(conversationId: Long): Flow<List<DocumentEntity>> =
         convDocDao.getDocumentsForConversation(conversationId)
+
+    fun getCitationsByConversationId(conversationId: Long): Flow<List<MessageCitationEntity>> =
+        citationDao.getCitationsByConversationId(conversationId)
+
+    suspend fun findOwnedCitation(userId: Long, citationId: Long): MessageCitationEntity? =
+        citationDao.findOwnedCitation(userId, citationId)
+
+    suspend fun findOwnedDocument(userId: Long, documentId: Long): DocumentEntity? =
+        documentDao.getDocumentById(documentId).first()?.takeIf { it.userId == userId }
 
     // --- Message Operations ---
     suspend fun insertMessage(message: MessageEntity): Long = messageDao.insertMessage(message)

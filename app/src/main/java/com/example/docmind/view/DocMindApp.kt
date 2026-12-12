@@ -65,6 +65,9 @@ fun DocMindApp() {
     val viewModel: DocMindViewModel = viewModel(factory = factory)
     val chatViewModel: ChatViewModel = viewModel(factory = factory)
     val documentsViewModel: DocumentsViewModel = viewModel(factory = factory)
+    val sourceViewModel: com.example.docmind.viewmodel.SourceViewerViewModel = viewModel(factory = factory)
+    val sourceState by sourceViewModel.state.collectAsStateWithLifecycle()
+    val citations by chatViewModel.selectedCitations.collectAsStateWithLifecycle()
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
     val authLoading by viewModel.authLoading.collectAsStateWithLifecycle()
     val authError by viewModel.authError.collectAsStateWithLifecycle()
@@ -141,7 +144,24 @@ fun DocMindApp() {
 
     // --- 2. CHAT DETAIL SCREEN (Khi đang mở một đoạn chat) ---
     if (selectedConvId != null) {
+        var sourceMessageId by rememberSaveable(currentUser?.userId, selectedConvId) { mutableStateOf<Long?>(null) }
+        var sourceCitationId by rememberSaveable(currentUser?.userId, selectedConvId) { mutableStateOf<Long?>(null) }
+        LaunchedEffect(sourceMessageId, sourceCitationId) {
+            val messageId = sourceMessageId
+            val citationId = sourceCitationId
+            if (messageId != null && citationId != null) sourceViewModel.open(messageId, citationId)
+            else sourceViewModel.dismiss()
+        }
+        androidx.compose.runtime.DisposableEffect(currentUser?.userId, selectedConvId) {
+            onDispose { sourceViewModel.dismiss() }
+        }
         ChatDetailScreen(
+            conversationId = selectedConvId,
+            citations = citations,
+            onOpenCitation = { messageId, citationId ->
+                sourceMessageId = messageId
+                sourceCitationId = citationId
+            },
             conversationDetails = selectedConvDetails?.takeIf { it.conversation.conversationId == selectedConvId },
             qaState = qaStates[selectedConvId] ?: QaUiState(),
             availableDocuments = userDocs,
@@ -157,6 +177,9 @@ fun DocMindApp() {
                 chatViewModel.sendMessage(selectedConvId!!, text)
             }
         )
+        com.example.docmind.view.source.SourceViewerHost(sourceState,
+            onDismiss = { sourceMessageId = null; sourceCitationId = null; sourceViewModel.dismiss() },
+            onRetry = sourceViewModel::retry)
         return
     }
 

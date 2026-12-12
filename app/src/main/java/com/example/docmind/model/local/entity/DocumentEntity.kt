@@ -44,5 +44,10 @@ data class DocumentEntity(
     val processingStatus: String,
 
     @ColumnInfo(name = "uploadDate")
-    val uploadDate: Long
+    val uploadDate: Long,
+
+    val sourceFingerprint: String? = null,
+    val sourceVersion: String? = null,
+    @ColumnInfo(defaultValue = "0")
+    val indexRevision: Long = 0
 )
