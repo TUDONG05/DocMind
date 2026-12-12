@@ -87,20 +87,26 @@ class DocumentsViewModel(
         lateinit var job: Job
         job = work.launch(start = CoroutineStart.LAZY) {
             var copiedPath: String? = null
+            var uploadFileName = ""
             var savedDocument: DocumentEntity? = null
             var completed = false
             try {
                 val (metadata, localPath) = withContext(Dispatchers.IO) {
                     val metadata = com.example.docmind.util.FileUtils.getFileMetadata(appContext, uri)
+                    uploadFileName = metadata.fileName
+                    if (metadata.fileSize > com.example.docmind.model.source.CanonicalDocumentParser.MAX_FILE_BYTES) {
+                        throw com.example.docmind.util.FileUtils.FileSizeLimitExceededException()
+                    }
                     val copyContext = coroutineContext
                     val destinationName = "doc_${java.util.UUID.randomUUID()}_${java.io.File(metadata.fileName).name}"
                     copiedPath = java.io.File(appContext.filesDir, "documents/${destinationName}").absolutePath
                     val path = com.example.docmind.util.FileUtils.copyUriToInternalStorage(
                         context = appContext, uri = uri, targetFolder = "documents",
                         preferredFileName = destinationName,
-                        checkCancelled = { copyContext.ensureActive() }
+                        checkCancelled = { copyContext.ensureActive() },
+                        maxBytes = com.example.docmind.model.source.CanonicalDocumentParser.MAX_FILE_BYTES.toLong()
                     ) ?: throw java.io.IOException("Cannot copy document")
-                    metadata to path
+                    metadata.copy(fileSize = java.io.File(path).length()) to path
                 }
 
                 coroutineContext.ensureActive()
@@ -116,7 +122,11 @@ class DocumentsViewModel(
                 completed = true
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                messages.show(message(R.string.upload_failed, e.localizedMessage ?: message(R.string.unknown_error)))
+                if (e is com.example.docmind.util.FileUtils.FileSizeLimitExceededException) {
+                    messages.show(message(R.string.upload_file_too_large, uploadFileName))
+                } else {
+                    messages.show(message(R.string.upload_failed, e.localizedMessage ?: message(R.string.unknown_error)))
+                }
             } finally {
                 uploadJobs.remove(job)
                 if (!completed) withContext(NonCancellable + Dispatchers.IO) {

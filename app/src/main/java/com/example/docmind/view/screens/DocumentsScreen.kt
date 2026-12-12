@@ -79,6 +79,8 @@ import androidx.compose.ui.unit.dp
 import com.example.docmind.model.local.entity.DocumentEntity
 import com.example.docmind.util.FileUtils
 
+private const val MAX_UPLOAD_DOCUMENTS = 5
+
 @Composable
 fun DocumentsScreen(
     documents: List<DocumentEntity>,
@@ -94,6 +96,7 @@ fun DocumentsScreen(
 ) {
     val context = LocalContext.current
     val unsupportedPreviewMessage = stringResource(R.string.unsupported_preview)
+    val uploadSelectionLimitMessage = stringResource(R.string.upload_selection_limit, MAX_UPLOAD_DOCUMENTS)
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var statusFilter by rememberSaveable { mutableStateOf(DocumentStatusFilter.ALL) }
     var formatFilter by rememberSaveable { mutableStateOf(DocumentFormatFilter.ALL) }
@@ -105,10 +108,13 @@ fun DocumentsScreen(
 
     // Storage Access Framework Document Picker Launcher supporting PDF, Word, Excel
     val safPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            onUploadDocumentUri(uri)
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris: List<Uri> ->
+        val selected = uris.distinct()
+        if (selected.size > MAX_UPLOAD_DOCUMENTS) {
+            Toast.makeText(context, uploadSelectionLimitMessage, Toast.LENGTH_LONG).show()
+        } else {
+            selected.forEach(onUploadDocumentUri)
         }
     }
 
@@ -166,6 +172,8 @@ fun DocumentsScreen(
                     Text(stringResource(R.string.documents_summary_not_ready, notReadyCount),
                         style = MaterialTheme.typography.bodySmall)
                     Text(stringResource(R.string.documents_summary_failed, failedCount),
+                        style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.upload_limits_hint, MAX_UPLOAD_DOCUMENTS),
                         style = MaterialTheme.typography.bodySmall)
                 }
             }

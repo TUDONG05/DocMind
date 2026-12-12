@@ -98,6 +98,9 @@
     <string name="no_documents_chat">You have no documents yet. You can still start a conversation and ask questions.</string>
     <string name="start_chat">Start chat</string>
     <string name="add_document">Add document</string>
+    <string name="upload_selection_limit">Select up to %1$d documents at a time. Please select again.</string>
+    <string name="upload_limits_hint">Upload limit: %1$d documents at a time · 15 MB per file</string>
+    <string name="upload_file_too_large">Skipped %1$s: the file exceeds 15 MB.</string>
     <string name="empty_documents">No documents yet</string>
     <string name="empty_documents_description">Upload PDF or text documents for DocMind to analyze and answer questions.</string>
     <string name="add_new_document">+ Add a document</string>
@@ -191,7 +194,7 @@
     <string name="qa_sources">Document sources</string>
     <string name="qa_no_evidence">There is not enough information in the selected documents to answer this question.</string>
     <string name="qa_configuration">Gemini service is unavailable. Check the backend configuration.</string>
-    <string name="qa_quota">Gemini is busy or the quota has been reached. Please try again later.</string>
+    <string name="qa_quota">Gemini has reached its request or usage limit (429). Please wait before retrying. If this persists, check the API quota.</string>
     <string name="qa_empty_document">No readable text found. Scanned PDFs require OCR.</string>
     <string name="qa_large_document">This document exceeds the question answering limits.</string>
     <string name="qa_unsupported">Question answering supports text PDFs, DOCX, XLSX, TXT and Markdown (.md).</string>
