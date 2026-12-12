@@ -61,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.docmind.model.local.relation.CompleteConversation
+import com.example.docmind.model.local.relation.DocumentGroupWithDocuments
 import com.example.docmind.model.local.entity.DocumentEntity
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -81,7 +82,8 @@ fun ChatDetailScreen(
     onUpdateScope: (Boolean, List<Long>, () -> Unit) -> Unit,
     citations: List<com.example.docmind.model.local.entity.MessageCitationEntity> = emptyList(),
     onOpenCitation: (Long, Long) -> Unit = { _, _ -> },
-    conversationId: Long? = conversationDetails?.conversation?.conversationId
+    conversationId: Long? = conversationDetails?.conversation?.conversationId,
+    groups: List<DocumentGroupWithDocuments> = emptyList()
 ) {
     var inputText by rememberSaveable(conversationId) { mutableStateOf("") }
     var showScopeDialog by rememberSaveable(conversationId) { mutableStateOf(false) }
@@ -96,7 +98,9 @@ fun ChatDetailScreen(
             conversationId = conversationDetails.conversation.conversationId,
             allDocuments = conversationDetails.conversation.allDocuments,
             selectedIds = documents.map { it.documentId },
-            documents = availableDocuments, saving = scopeSaving, error = scopeError,
+            documents = availableDocuments.filter { it.userId == conversationDetails.conversation.userId },
+            groups = groups.filter { it.group.userId == conversationDetails.conversation.userId },
+            saving = scopeSaving, error = scopeError,
             onDismiss = { showScopeDialog = false },
             onApply = { all, ids ->
                 onUpdateScope(all, ids) { showScopeDialog = false }

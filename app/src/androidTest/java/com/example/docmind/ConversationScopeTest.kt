@@ -36,7 +36,7 @@ class ConversationScopeTest {
         val name = "scope-migration-${java.util.UUID.randomUUID()}.db"
         LegacyDatabaseFixture.create(context, name, 1)
         val db = Room.databaseBuilder(context, DocMindDatabase::class.java, name)
-            .addMigrations(DocMindDatabase.MIGRATION_1_2, DocMindDatabase.MIGRATION_2_3, DocMindDatabase.MIGRATION_3_4, DocMindDatabase.MIGRATION_4_5, DocMindDatabase.MIGRATION_5_6).addCallback(DocMindDatabase.QUIZ_SOURCE_CALLBACK).build()
+            .addMigrations(DocMindDatabase.MIGRATION_1_2, DocMindDatabase.MIGRATION_2_3, DocMindDatabase.MIGRATION_3_4, DocMindDatabase.MIGRATION_4_5, DocMindDatabase.MIGRATION_5_6, DocMindDatabase.MIGRATION_6_7).addCallback(DocMindDatabase.QUIZ_SOURCE_CALLBACK).build()
         try {
             val repo = DocMindRepository(db)
             val user = 1L

@@ -13,6 +13,7 @@ import com.example.docmind.model.local.dao.MessageDao
 import com.example.docmind.model.local.dao.MessageCitationDao
 import com.example.docmind.model.local.dao.UserDao
 import com.example.docmind.model.local.dao.QuizAttemptDao
+import com.example.docmind.model.local.dao.DocumentGroupDao
 import com.example.docmind.model.local.entity.ConversationDocumentEntity
 import com.example.docmind.model.local.entity.ConversationEntity
 import com.example.docmind.model.local.entity.DocumentChunkEntity
@@ -23,11 +24,15 @@ import com.example.docmind.model.local.entity.MessageCitationEntity
 import com.example.docmind.model.local.entity.UserEntity
 import com.example.docmind.model.local.entity.QuizAttemptEntity
 import com.example.docmind.model.local.entity.QuizAttemptSourceEntity
+import com.example.docmind.model.local.entity.DocumentGroupEntity
+import com.example.docmind.model.local.entity.DocumentGroupDocumentEntity
 
 @Database(
     entities = [
         UserEntity::class,
         DocumentEntity::class,
+        DocumentGroupEntity::class,
+        DocumentGroupDocumentEntity::class,
         DocumentChunkEntity::class,
         DocumentSummaryEntity::class,
         QuizAttemptEntity::class,
@@ -37,13 +42,14 @@ import com.example.docmind.model.local.entity.QuizAttemptSourceEntity
         MessageEntity::class,
         MessageCitationEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class DocMindDatabase : RoomDatabase() {
 
     abstract fun userDao(): UserDao
     abstract fun documentDao(): DocumentDao
+    abstract fun documentGroupDao(): DocumentGroupDao
     abstract fun documentChunkDao(): DocumentChunkDao
     abstract fun documentSummaryDao(): DocumentSummaryDao
     abstract fun quizAttemptDao(): QuizAttemptDao
@@ -111,6 +117,15 @@ abstract class DocMindDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS DocumentGroups (groupId INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, userId INTEGER NOT NULL, name TEXT NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, FOREIGN KEY(userId) REFERENCES Users(userId) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_DocumentGroups_userId ON DocumentGroups(userId)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS DocumentGroupDocuments (groupId INTEGER NOT NULL, documentId INTEGER NOT NULL, PRIMARY KEY(groupId, documentId), FOREIGN KEY(groupId) REFERENCES DocumentGroups(groupId) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(documentId) REFERENCES Documents(documentId) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_DocumentGroupDocuments_documentId ON DocumentGroupDocuments(documentId)")
+            }
+        }
+
         @Volatile
         private var INSTANCE: DocMindDatabase? = null
 
@@ -121,7 +136,7 @@ abstract class DocMindDatabase : RoomDatabase() {
                     DocMindDatabase::class.java,
                     "docmind_database.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .addCallback(QUIZ_SOURCE_CALLBACK)
                     .build()
                 INSTANCE = instance

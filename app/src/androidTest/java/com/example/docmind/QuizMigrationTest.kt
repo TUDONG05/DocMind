@@ -45,7 +45,7 @@ class QuizMigrationTest {
         var database: DocMindDatabase? = null
         try {
             val migrated = Room.databaseBuilder(context, DocMindDatabase::class.java, name)
-                .addMigrations(DocMindDatabase.MIGRATION_5_6)
+                .addMigrations(DocMindDatabase.MIGRATION_5_6, DocMindDatabase.MIGRATION_6_7)
                 .addCallback(DocMindDatabase.QUIZ_SOURCE_CALLBACK).build()
             database = migrated
             val repository = QuizRepository(migrated)
@@ -61,7 +61,7 @@ class QuizMigrationTest {
             assertEquals(listOf(2L, 1L), repository.list(1, 1).map { it.id })
             migrated.close()
             val reopened = Room.databaseBuilder(context, DocMindDatabase::class.java, name)
-                .addMigrations(DocMindDatabase.MIGRATION_5_6)
+                .addMigrations(DocMindDatabase.MIGRATION_5_6, DocMindDatabase.MIGRATION_6_7)
                 .addCallback(DocMindDatabase.QUIZ_SOURCE_CALLBACK).build()
             database = reopened
             assertEquals(submitted, QuizRepository(reopened).get(1, 2))
@@ -98,9 +98,9 @@ class QuizMigrationTest {
         var database: DocMindDatabase? = null
         try {
             val firstDatabase = Room.databaseBuilder(context, DocMindDatabase::class.java, name)
-                .addMigrations(DocMindDatabase.MIGRATION_4_5, DocMindDatabase.MIGRATION_5_6).addCallback(DocMindDatabase.QUIZ_SOURCE_CALLBACK).build()
+                .addMigrations(DocMindDatabase.MIGRATION_4_5, DocMindDatabase.MIGRATION_5_6, DocMindDatabase.MIGRATION_6_7).addCallback(DocMindDatabase.QUIZ_SOURCE_CALLBACK).build()
             database = firstDatabase
-            assertEquals(6, firstDatabase.openHelper.readableDatabase.version)
+            assertEquals(7, firstDatabase.openHelper.readableDatabase.version)
             assertEquals("Saved user", firstDatabase.userDao().findUserById(1)?.fullName)
             assertEquals("Saved summary", firstDatabase.documentSummaryDao().findByDocumentId(1)?.summaryText)
             firstDatabase.openHelper.readableDatabase.query("SELECT content FROM Messages WHERE messageId = 2").use {
@@ -113,7 +113,7 @@ class QuizMigrationTest {
             repository.answer(1, attempt.id, 0, 2)
             firstDatabase.close()
             val reopened = Room.databaseBuilder(context, DocMindDatabase::class.java, name)
-                .addMigrations(DocMindDatabase.MIGRATION_4_5, DocMindDatabase.MIGRATION_5_6).addCallback(DocMindDatabase.QUIZ_SOURCE_CALLBACK).build()
+                .addMigrations(DocMindDatabase.MIGRATION_4_5, DocMindDatabase.MIGRATION_5_6, DocMindDatabase.MIGRATION_6_7).addCallback(DocMindDatabase.QUIZ_SOURCE_CALLBACK).build()
             database = reopened
             val resumedRepository = QuizRepository(reopened)
             val resumed = resumedRepository.get(1, attempt.id)

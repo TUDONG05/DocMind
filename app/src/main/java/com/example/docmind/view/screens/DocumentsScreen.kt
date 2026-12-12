@@ -6,6 +6,12 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.material3.Checkbox
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -92,7 +98,11 @@ fun DocumentsScreen(
     onSummarizeDocument: (DocumentEntity) -> Unit = {},
     onRegenerateSummary: () -> Unit = {},
     onDismissSummary: () -> Unit = {},
-    onQuizDocument: (DocumentEntity) -> Unit = {}
+    onQuizDocument: (DocumentEntity) -> Unit = {},
+    selectionMode: Boolean = false,
+    selectedDocumentIds: Set<Long> = emptySet(),
+    onToggleDocumentSelection: ((Long) -> Unit)? = null,
+    selectionEnabled: Boolean = true
 ) {
     val context = LocalContext.current
     val unsupportedPreviewMessage = stringResource(R.string.unsupported_preview)
@@ -319,6 +329,10 @@ fun DocumentsScreen(
                     items(filteredDocuments, key = { it.documentId }) { doc ->
                         DocumentItemCard(
                             document = doc,
+                            selectionMode = selectionMode,
+                            selected = doc.documentId in selectedDocumentIds,
+                            selectionEnabled = selectionEnabled,
+                            onToggleSelection = onToggleDocumentSelection?.let { toggle -> { toggle(doc.documentId) } },
                             indexProgress = indexProgress[doc.documentId]
                                 ?: DocumentIndexProgress.fromStored(doc.processingStatus),
                             onIndex = { onIndexDocument(doc) },
@@ -507,6 +521,7 @@ private fun DocumentIndexStatus(progress: DocumentIndexProgress, onIndex: () -> 
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DocumentItemCard(
     document: DocumentEntity,
@@ -515,7 +530,11 @@ fun DocumentItemCard(
     onSummarize: () -> Unit,
     onView: () -> Unit,
     onDelete: () -> Unit,
-    onQuiz: () -> Unit = {}
+    onQuiz: () -> Unit = {},
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    selectionEnabled: Boolean = true,
+    onToggleSelection: (() -> Unit)? = null
 ) {
     val name = document.fileName.lowercase()
     val type = document.fileType.lowercase()
@@ -525,7 +544,13 @@ fun DocumentItemCard(
     val isWord = name.endsWith(".docx") || name.endsWith(".doc") || type.contains("word") || type.contains("msword") || type.contains("document")
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().testTag("group_document_${document.documentId}")
+            .then(if (onToggleSelection != null) Modifier.combinedClickable(
+                enabled = selectionEnabled,
+                onClick = { if (selectionMode) onToggleSelection() },
+                onLongClick = onToggleSelection,
+                onLongClickLabel = stringResource(R.string.group_select_document)
+            ) else Modifier),
         shape = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -539,7 +564,12 @@ fun DocumentItemCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
+                if (selectionMode && onToggleSelection != null) {
+                    val selectionDescription = stringResource(R.string.group_select_named_document, document.fileName)
+                    Checkbox(checked = selected, onCheckedChange = { onToggleSelection() },
+                        enabled = selectionEnabled,
+                        modifier = Modifier.size(48.dp).semantics { contentDescription = selectionDescription })
+                } else Box(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(8.dp))

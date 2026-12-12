@@ -55,7 +55,7 @@ import com.example.docmind.view.auth.LoginScreen
 import com.example.docmind.view.auth.RegisterScreen
 import com.example.docmind.view.screens.ChatDetailScreen
 import com.example.docmind.view.screens.ConversationsScreen
-import com.example.docmind.view.screens.DocumentsScreen
+import com.example.docmind.view.screens.DocumentLibraryScreen
 import com.example.docmind.view.screens.ProfileScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,6 +66,10 @@ fun DocMindApp() {
     val viewModel: DocMindViewModel = viewModel(factory = factory)
     val chatViewModel: ChatViewModel = viewModel(factory = factory)
     val documentsViewModel: DocumentsViewModel = viewModel(factory = factory)
+    val groupsViewModel: com.example.docmind.viewmodel.DocumentGroupsViewModel = viewModel(factory = factory)
+    val documentGroups by groupsViewModel.groups.collectAsStateWithLifecycle()
+    val groupSaving by groupsViewModel.saving.collectAsStateWithLifecycle()
+    val groupError by groupsViewModel.error.collectAsStateWithLifecycle()
     val quizViewModel: com.example.docmind.viewmodel.QuizViewModel = viewModel(factory = factory)
     val quizState by quizViewModel.state.collectAsStateWithLifecycle()
     val chatQuizRequest by chatViewModel.quizRequest.collectAsStateWithLifecycle()
@@ -194,6 +198,7 @@ fun DocMindApp() {
             conversationDetails = selectedConvDetails?.takeIf { it.conversation.conversationId == selectedConvId },
             qaState = qaStates[selectedConvId] ?: QaUiState(),
             availableDocuments = userDocs,
+            groups = documentGroups,
             scopeSaving = scopeSaving,
             scopeError = scopeError,
             onClearScopeError = chatViewModel::clearScopeError,
@@ -308,22 +313,33 @@ fun DocMindApp() {
 
                 1 -> {
                     val context = androidx.compose.ui.platform.LocalContext.current
-                    DocumentsScreen(
-                        indexProgress = indexProgress,
-                        onIndexDocument = documentsViewModel::indexDocument,
-                        documents = userDocs,
-                        onUploadDocumentUri = { uri ->
-                            documentsViewModel.uploadDocumentUri(context, uri)
-                        },
-                        onDeleteDocument = { doc ->
-                            documentsViewModel.deleteDocument(doc)
-                        },
-                        summaryState = summaryState,
-                        onSummarizeDocument = documentsViewModel::openSummary,
-                        onRegenerateSummary = documentsViewModel::regenerateSummary,
-                        onDismissSummary = documentsViewModel::dismissSummary,
-                        onQuizDocument = quizViewModel::open
-                    )
+                    androidx.compose.runtime.key(currentUser?.userId) {
+                        DocumentLibraryScreen(
+                            groups = documentGroups,
+                            groupSaving = groupSaving,
+                            groupError = groupError,
+                            onClearGroupError = groupsViewModel::clearError,
+                            onCreateGroup = groupsViewModel::createGroup,
+                            onRenameGroup = groupsViewModel::renameGroup,
+                            onAddGroupDocuments = groupsViewModel::addDocuments,
+                            onRemoveGroupDocuments = groupsViewModel::removeDocuments,
+                            onDeleteGroup = groupsViewModel::deleteGroup,
+                            indexProgress = indexProgress,
+                            onIndexDocument = documentsViewModel::indexDocument,
+                            documents = userDocs,
+                            onUploadDocumentUri = { uri ->
+                                documentsViewModel.uploadDocumentUri(context, uri)
+                            },
+                            onDeleteDocument = { doc ->
+                                documentsViewModel.deleteDocument(doc)
+                            },
+                            summaryState = summaryState,
+                            onSummarizeDocument = documentsViewModel::openSummary,
+                            onRegenerateSummary = documentsViewModel::regenerateSummary,
+                            onDismissSummary = documentsViewModel::dismissSummary,
+                            onQuizDocument = quizViewModel::open
+                        )
+                    }
                 }
 
                 2 -> ProfileScreen(
