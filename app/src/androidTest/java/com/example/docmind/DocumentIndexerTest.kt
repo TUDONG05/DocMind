@@ -97,6 +97,32 @@ class DocumentIndexerTest {
         }
     }
 
+    @Test fun staleLegacyIndexRequiresExplicitRebuildAcrossRepeatedAttempts() = runBlocking {
+        withDocument("Current source text.") { repo,user,doc ->
+            repo.replaceQaIndex(user,doc,listOf(DocumentChunkEntity(documentId=doc,chunkIndex=0,
+                content="Different old source text.",embedding=RagMath.encode(floatArrayOf(1f,0f)),
+                embeddingModel="test|2|v1|chunk-v1")))
+            var documentEmbeddingCalls = 0
+            val indexer = DocumentIndexer(repo,DocumentTextExtractor(context),api { texts ->
+                documentEmbeddingCalls++
+                EmbeddingBatch("test|2|v1",texts.map { floatArrayOf(1f,0f) })
+            })
+            repeat(2) {
+                val failure = runCatching { indexer.ensureIndexed(user,doc,"test|2|v1",2) }.exceptionOrNull()
+                assertTrue(failure is QaFailure)
+                assertEquals("reindex",(failure as QaFailure).code)
+                assertEquals("INDEX_FAILED:reindex",repo.ownedDocument(user,doc).processingStatus)
+                assertEquals("Different old source text.",repo.getChunksByDocumentId(doc).first().single().content)
+                assertEquals(0,documentEmbeddingCalls)
+            }
+            val rebuilt = indexer.ensureIndexed(user,doc,"test|2|v1",2,forceRebuild=true)
+            assertEquals(1,documentEmbeddingCalls)
+            assertEquals("Current source text.",rebuilt.single().content)
+            assertNotNull(rebuilt.single().locatorPayload)
+            assertEquals("INDEXED",repo.ownedDocument(user,doc).processingStatus)
+        }
+    }
+
     @Test fun cancellationMarksInterruptedInsteadOfReady() = runBlocking {
         withDocument("The report deadline is 30 days.") { repo,user,doc ->
             val entered = CompletableDeferred<Unit>()

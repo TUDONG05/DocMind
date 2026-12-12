@@ -37,10 +37,10 @@ DocMind là dự án học phần phát triển ứng dụng di động, gồm �
 | --- | --- |
 | Tài khoản cục bộ | Đăng ký, đăng nhập, khôi phục phiên, đăng xuất; đổi tên, ảnh đại diện và mật khẩu. |
 | Quản lý tài liệu | Nhập tệp qua trình chọn tệp Android, sao chép vào bộ nhớ riêng của app; tìm theo tên/MIME không phân biệt dấu, lọc theo loại và trạng thái xử lý, xóa tài liệu. |
-| Đọc tài liệu | Xem trực tiếp PDF, DOCX, XLSX; TXT/Markdown dùng được cho hỏi đáp nhưng chưa có trình xem nội tuyến. |
+| Đọc tài liệu | Xem trực tiếp PDF, DOCX, XLSX, TXT và Markdown; văn bản Markdown hiển thị dạng văn bản thuần. |
 | Tạo chỉ mục AI | Trích xuất văn bản, chia đoạn, tạo embedding; hiển thị tiến độ và cho phép tạo lại/thử lại khi lỗi hoặc gián đoạn. |
 | Hội thoại | Hỏi đáp trên tất cả tài liệu sẵn sàng hoặc một tập tài liệu đã chọn; lưu phạm vi, hội thoại và tin nhắn theo tài khoản. |
-| Nguồn trả lời | Hiển thị tên tài liệu và trích đoạn; thông báo thiếu căn cứ khi không tìm được thông tin phù hợp. |
+| Nguồn trả lời | Chạm số trích dẫn hoặc thẻ nguồn để mở đúng trang/đoạn/ô và tô sáng nội dung căn cứ; lưu bản trích đoạn để đối chiếu khi tệp bị xóa hoặc thay đổi. |
 | Cá nhân hóa | Giao diện sáng/tối/theo hệ thống; cỡ chữ 1×, 1,15×, 1,30×; tiếng Việt/tiếng Anh/theo hệ thống. |
 | Bộ nhớ | Xem dung lượng lưu trữ/cache, xóa cache và đặt lại cài đặt. |
 
@@ -78,7 +78,8 @@ flowchart TD
 2. Trên thiết bị, app xếp hạng bằng cosine similarity trong phạm vi tài liệu đang chọn: ngưỡng tối thiểu 0,25, lấy tối đa 6 đoạn.
 3. Nếu không có đoạn phù hợp, app báo thiếu thông tin và không gọi bước sinh câu trả lời.
 4. Backend gửi câu hỏi, các đoạn nguồn và tối đa 8 tin lịch sử tới Gemini.
-5. App kiểm tra ID nguồn trả về và trạng thái `grounded`, rồi lưu tin nhắn cùng tên tệp/trích đoạn nguồn tối đa 280 ký tự.
+5. App kiểm tra ID nguồn trả về và trạng thái `grounded`, rồi lưu câu trả lời cùng các trích dẫn có cấu trúc trong một giao dịch Room. Thẻ nguồn xem trước tối đa 280 ký tự; bản lưu giữ đầy đủ đoạn căn cứ.
+6. Chạm nguồn để app xác minh quyền sở hữu, dấu vân tay tệp và vị trí trước khi mở/tô sáng. Nếu không còn định vị chính xác, app thông báo và hiển thị bản trích đoạn đã lưu.
 
 Phạm vi được lưu riêng theo hội thoại. Khi đổi phạm vi hoặc xóa tài liệu, tin nhắn cũ vẫn hiển thị nhưng ngữ cảnh trước đó không được dùng cho phạm vi mới. Tài liệu mới lập chỉ mục xong tự tham gia phạm vi “Tất cả”.
 
@@ -101,7 +102,7 @@ flowchart LR
 - **Backend:** proxy không lưu trạng thái cho các yêu cầu embedding/sinh câu trả lời; giữ API key ngoài APK, không có cơ sở dữ liệu người dùng từ xa.
 - **Vòng đời:** hủy công việc liên quan khi đăng xuất/xóa dữ liệu; kiểm tra phiên để tránh kết quả bất đồng bộ cũ cập nhật sang tài khoản mới.
 
-Xem [tài liệu MVVM](docs/MVVM.md) và [hướng dẫn backend](backend/README.md).
+Xem [tài liệu MVVM](docs/MVVM.md), [nguồn trích dẫn tương tác](docs/interactive-citations.md) và [hướng dẫn backend](backend/README.md).
 
 ## Công nghệ
 
@@ -217,7 +218,7 @@ Release yêu cầu URL HTTPS được cấu hình rõ ràng. Backend hiện ph�
 1. Đăng ký/đăng nhập bằng tài khoản cục bộ trên thiết bị.
 2. Vào **Tài liệu**, chọn tệp được hỗ trợ và chờ tạo embedding. Với tệp cũ hoặc bị lỗi, dùng **Tạo embedding**/**Thử lại**.
 3. Tạo hội thoại, mở **Phạm vi tài liệu** để dùng “Tất cả” hoặc chọn các tài liệu đã sẵn sàng.
-4. Gửi câu hỏi cụ thể theo nội dung tài liệu; kiểm tra tên tệp và trích đoạn nguồn bên dưới câu trả lời.
+4. Gửi câu hỏi cụ thể theo nội dung tài liệu; chạm số `[1]` trong câu trả lời hoặc thẻ nguồn bên dưới để mở căn cứ được tô sáng. Dùng nút trước/sau nếu nguồn gồm nhiều vị trí, rồi đóng trình xem để quay lại hội thoại.
 5. Khi lỗi kết nối, khôi phục backend/cổng reverse rồi chọn **Thử trả lời lại**.
 6. Vào hồ sơ/cài đặt để đổi thông tin cá nhân, giao diện, ngôn ngữ, cỡ chữ hoặc quản lý bộ nhớ.
 
@@ -254,7 +255,9 @@ Unit test dùng Gemini giả lập; đánh giá câu trả lời thực tế c�
 - **Định dạng hỏi đáp:** PDF có lớp văn bản, DOCX, XLSX, TXT và Markdown UTF-8. Chưa có OCR cho ảnh/PDF scan; DOC/XLS cũ chưa được hỗ trợ.
 - **Dung lượng:** tối đa 15 MiB/tệp, 300 trang PDF, 200 đoạn và 200.000 ký tự sau chia đoạn; TXT/Markdown tối đa 640.000 byte. DOCX/XLSX có giới hạn bổ sung với nội dung giải nén.
 - **Bảng tính:** dùng giá trị ô đã lưu, không tính lại công thức. DOCX/XLSX không tạo số trang giả cho nguồn trích dẫn.
-- **Độ tin cậy:** câu trả lời phụ thuộc chất lượng văn bản, truy hồi và mô hình; hãy đối chiếu nguồn trước khi sử dụng.
+- **Độ tin cậy:** phần tô sáng là nội dung được dùng làm căn cứ, không phải chứng nhận câu trả lời đúng. PDF chỉ tô sáng khi font được nhúng và glyph ánh xạ được; font không nhúng có thể bị các thư viện thay thế khác nhau. Trường hợp không xác định chính xác sẽ hiện trích đoạn và cho mở trang mà không tô sáng.
+- **Lịch sử và chỉ mục cũ:** footer nguồn cũ vẫn là văn bản, không tự biến thành liên kết. App chỉ bổ sung vị trí cho chỉ mục cũ khi khớp duy nhất; trường hợp mơ hồ yêu cầu tạo lại chỉ mục rõ ràng, không tự gọi API để tạo lại.
+- **Bản trích đoạn đã lưu:** xóa tài liệu vẫn giữ căn cứ trong lịch sử chat; xóa hội thoại/tài khoản sẽ xóa dữ liệu trích dẫn liên quan. Room schema v3 có migration từ v1/v2, không đặt lại cơ sở dữ liệu.
 - **Lưu trữ:** tài khoản, metadata tài liệu, đoạn văn bản, vector, hội thoại và phạm vi nằm trong Room; tệp gốc/ảnh đại diện nằm trong bộ nhớ riêng; phiên/cài đặt nằm trong SharedPreferences.
 - **Truyền dữ liệu:** khi lập chỉ mục, nội dung văn bản được gửi qua backend tới Gemini; khi hỏi đáp, câu hỏi, đoạn nguồn và lịch sử được chọn cũng được gửi tới Gemini.
 - **Backend:** không lưu nội dung/vector/lịch sử và không ghi khóa hoặc prompt vào log. Khóa chỉ đặt ở backend qua `.env` hoặc biến môi trường.

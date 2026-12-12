@@ -41,7 +41,10 @@ data class DocumentChunkEntity(
     val embedding: ByteArray? = null,
 
     @ColumnInfo(name = "embeddingModel")
-    val embeddingModel: String? = null
+    val embeddingModel: String? = null,
+    val locatorPayload: String? = null,
+    val sourceFingerprint: String? = null,
+    val sourceVersion: String? = null
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -59,6 +62,9 @@ data class DocumentChunkEntity(
             if (!embedding.contentEquals(other.embedding)) return false
         } else if (other.embedding != null) return false
         if (embeddingModel != other.embeddingModel) return false
+        if (locatorPayload != other.locatorPayload) return false
+        if (sourceFingerprint != other.sourceFingerprint) return false
+        if (sourceVersion != other.sourceVersion) return false
 
         return true
     }
@@ -71,6 +77,9 @@ data class DocumentChunkEntity(
         result = 31 * result + (pageNumber ?: 0)
         result = 31 * result + (embedding?.contentHashCode() ?: 0)
         result = 31 * result + (embeddingModel?.hashCode() ?: 0)
+        result = 31 * result + (locatorPayload?.hashCode() ?: 0)
+        result = 31 * result + (sourceFingerprint?.hashCode() ?: 0)
+        result = 31 * result + (sourceVersion?.hashCode() ?: 0)
         return result
     }
 }

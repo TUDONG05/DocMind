@@ -116,15 +116,15 @@ class DocumentsViewModel(
 
     fun indexDocument(document: DocumentEntity) {
         val user = _currentUser.value ?: return
-        if (document.userId == user.userId) startDocumentIndexing(user.userId, document.documentId)
+        if (document.userId == user.userId) startDocumentIndexing(user.userId, document.documentId, forceRebuild = true)
     }
 
-    private fun startDocumentIndexing(userId: Long, documentId: Long) {
+    private fun startDocumentIndexing(userId: Long, documentId: Long, forceRebuild: Boolean = false) {
         if (_currentUser.value?.userId != userId || indexJobs[documentId]?.isActive == true) return
         lateinit var job: Job
         job = work.launch(start = CoroutineStart.LAZY) {
             try {
-                documentIndexer.ensureIndexed(userId, documentId)
+                documentIndexer.ensureIndexed(userId, documentId, forceRebuild = forceRebuild)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {

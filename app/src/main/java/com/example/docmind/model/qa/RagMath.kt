@@ -4,7 +4,13 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.sqrt
 
-data class TextChunk(val text: String, val page: Int?)
+data class TextChunk(
+    val text: String,
+    val page: Int?,
+    val locatorPayload: String? = null,
+    val sourceFingerprint: String? = null,
+    val sourceVersion: String? = null
+)
 class VectorChunk(val id: String, val text: String, val vector: FloatArray, val model: String)
 
 object RagMath {

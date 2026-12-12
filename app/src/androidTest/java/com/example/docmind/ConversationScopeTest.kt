@@ -34,27 +34,14 @@ class ConversationScopeTest {
     @Test fun migrationFromVersionOnePreservesUsersDocumentsLinksAndMessages() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "scope-migration-${java.util.UUID.randomUUID()}.db"
-        var db = Room.databaseBuilder(context, DocMindDatabase::class.java, name).build()
+        LegacyDatabaseFixture.create(context, name, 1)
+        val db = Room.databaseBuilder(context, DocMindDatabase::class.java, name)
+            .addMigrations(DocMindDatabase.MIGRATION_1_2, DocMindDatabase.MIGRATION_2_3).build()
         try {
-            var repo = DocMindRepository(db)
-            val user = repo.insertUser(UserEntity(fullName="Saved user",email="migration@test.com",passwordHash="hash",createdAt="now"))
-            val doc = repo.insertDocument(DocumentEntity(userId=user,fileName="saved.md",filePath="/saved",
-                fileType="text/markdown",fileSize=1,processingStatus="INDEXED",uploadDate=1))
-            val conv = repo.insertConversation(ConversationEntity(userId=user,title="Saved chat",createdAt=1,updatedAt=1))
-            repo.linkDocumentToConversation(conv,doc)
-            repo.insertMessage(MessageEntity(conversationId=conv,role="user",content="Saved question",createdAt=1))
-            db.close()
-            // Reconstruct the exact v1 table shape by removing only v2's added columns.
-            android.database.sqlite.SQLiteDatabase.openDatabase(context.getDatabasePath(name).absolutePath,
-                null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE).use { sqlite ->
-                sqlite.execSQL("ALTER TABLE Conversations DROP COLUMN allDocuments")
-                sqlite.execSQL("ALTER TABLE Conversations DROP COLUMN scopeRevision")
-                sqlite.execSQL("ALTER TABLE Conversations DROP COLUMN scopeStartMessageId")
-                sqlite.version = 1
-            }
-            db = Room.databaseBuilder(context,DocMindDatabase::class.java,name)
-                .addMigrations(DocMindDatabase.MIGRATION_1_2).build()
-            repo = DocMindRepository(db)
+            val repo = DocMindRepository(db)
+            val user = 1L
+            val doc = 1L
+            val conv = 1L
             assertEquals("Saved user",repo.findUserById(user)!!.fullName)
             val saved = repo.qaContext(user,conv)
             assertEquals("Saved chat",saved.conversation.title)
@@ -72,8 +59,9 @@ class ConversationScopeTest {
             val repo = DocMindRepository(db)
             val user = repo.insertUser(UserEntity(fullName="QA",email="scope-service@test.com",passwordHash="x",createdAt="now"))
             val ids = (1..count).map { number ->
+                val file = java.io.File(context.cacheDir, "scope-$user-file-$number.md").apply { writeText("Evidence $number") }
                 val id = repo.insertDocument(DocumentEntity(userId=user,fileName="file-$number.md",
-                    filePath="/not-needed",fileType="text/markdown",fileSize=1,processingStatus="READY",uploadDate=number.toLong()))
+                    filePath=file.absolutePath,fileType="text/markdown",fileSize=file.length(),processingStatus="READY",uploadDate=number.toLong()))
                 repo.replaceQaIndex(user,id,listOf(DocumentChunkEntity(documentId=id,chunkIndex=0,
                     content="Evidence $number",embedding=com.example.docmind.model.qa.RagMath.encode(
                         if (number == count) floatArrayOf(1f,0f) else floatArrayOf(1f,1f)),
@@ -104,7 +92,8 @@ class ConversationScopeTest {
             }
             val service = com.example.docmind.model.qa.DocumentQaService(repo,
                 com.example.docmind.model.qa.DocumentTextExtractor(InstrumentationRegistry.getInstrumentation().targetContext),api)
-            assertTrue(service.ask(user,conv,"Question",null,"Sources","None",{},{ }).contains("file-12.md"))
+            assertEquals("Answer", service.ask(user,conv,"Question",null,"Sources","None",{},{ }))
+            assertEquals("file-12.md", repo.getCitationsByConversationId(conv).first().single().labelSnapshot)
         }
     }
 
