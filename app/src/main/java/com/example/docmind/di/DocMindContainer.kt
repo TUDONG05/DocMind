@@ -23,7 +23,8 @@ class DocMindContainer private constructor(application: Application) {
     private val extractor = DocumentTextExtractor(application)
     private val api = QaApiClient(BuildConfig.QA_BASE_URL, BuildConfig.DEBUG)
     val indexer = DocumentIndexer(repository, extractor, api)
-    val qaService = DocumentQaService(repository, extractor, api, indexer)
+    val summaryService = DocumentSummaryService(repository, extractor, api)
+    val qaService = DocumentQaService(repository, extractor, api, indexer, summaryService)
     val citationResolver = com.example.docmind.model.source.CitationResolver(repository, session, application)
 
     companion object {

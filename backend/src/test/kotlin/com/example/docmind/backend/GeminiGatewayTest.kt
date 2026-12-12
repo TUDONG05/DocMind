@@ -66,4 +66,47 @@ class GeminiGatewayTest {
             assertFalse(result.message.orEmpty().contains("private"))
         } finally { client.close() }
     }
+
+    @Test fun summarizesDocumentAndValidatesStructuredOutput() = runBlocking {
+        var emptyPoints = false
+        val client = HttpClient(MockEngine { request ->
+            assertEquals("test-key", request.headers["x-goog-api-key"])
+            val output = buildJsonObject {
+                put("summary", "Tài liệu trình bày kiến trúc MVVM và RAG trên Android.")
+                put("keyPoints", buildJsonArray {
+                    if (!emptyPoints) {
+                        add("Ứng dụng dùng Jetpack Compose và Room.")
+                        add("Truy hồi ngữ cảnh thực hiện cục bộ trước khi gọi Gemini.")
+                    }
+                })
+            }
+            val response = buildJsonObject {
+                put("candidates", buildJsonArray {
+                    add(buildJsonObject {
+                        put("content", buildJsonObject {
+                            put("parts", buildJsonArray {
+                                add(buildJsonObject { put("text", output.toString()) })
+                            })
+                        })
+                    })
+                })
+            }
+            respond(response.toString(), headers = headersOf(HttpHeaders.ContentType, "application/json"))
+        })
+        try {
+            val gateway = GeminiGateway(client, "test-key")
+            val request = Json.parseToJsonElement(
+                """{"title":"mvvm.md","content":"DocMind dung MVVM va RAG.","language":"vi"}"""
+            ).jsonObject
+            val result = gateway.summarize(request)
+            assertEquals("Tài liệu trình bày kiến trúc MVVM và RAG trên Android.", result.getValue("summary").jsonPrimitive.content)
+            assertEquals(2, result.getValue("keyPoints").jsonArray.size)
+
+            emptyPoints = true
+            val failure = runCatching { gateway.summarize(request) }.exceptionOrNull()
+            assertTrue(failure is ApiError)
+        } finally {
+            client.close()
+        }
+    }
 }

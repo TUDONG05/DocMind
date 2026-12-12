@@ -28,7 +28,7 @@ object CanonicalDocumentParser {
             ?.use { readBounded(it, MAX_FILE_BYTES) } ?: throw QaFailure("document")
     }
 
-    suspend fun parse(bytes: ByteArray, extension: String, mimeType: String = ""): CanonicalDocument {
+    suspend fun parse(bytes: ByteArray, extension: String, mimeType: String = "", maxTextChars: Int = 200_000): CanonicalDocument {
         if (bytes.size > MAX_FILE_BYTES) throw QaFailure("large")
         val kind = when {
             extension.lowercase() == "pdf" || mimeType == "application/pdf" -> SourceKind.PDF
@@ -39,23 +39,23 @@ object CanonicalDocumentParser {
             else -> throw QaFailure("unsupported")
         }
         val blocks = when (kind) {
-            SourceKind.PDF -> pdf(bytes)
+            SourceKind.PDF -> pdf(bytes, maxTextChars)
             SourceKind.DOCX -> word(unzip(bytes))
             SourceKind.XLSX -> excel(unzip(bytes))
             SourceKind.TEXT -> {
-                if (bytes.size > 640_000) throw QaFailure("large")
+                if (bytes.size > maxTextChars.toLong() * 4) throw QaFailure("large")
                 val text = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
                     .replace("\r\n", "\n").replace('\r', '\n')
                 if (text.isEmpty()) emptyList()
                 else listOf(CanonicalBlock(text, SourceSpan(0, text.length)))
             }
         }
-        if (blocks.sumOf { it.text.length.toLong() } > 200_000) throw QaFailure("large")
+        if (blocks.sumOf { it.text.length.toLong() } > maxTextChars) throw QaFailure("large")
         if (blocks.none { it.text.isNotBlank() }) throw QaFailure("empty")
         return CanonicalDocument(fingerprint(bytes), CURRENT_SOURCE_VERSION, kind, blocks)
     }
 
-    private suspend fun pdf(bytes: ByteArray): List<CanonicalBlock> =
+    private suspend fun pdf(bytes: ByteArray, maxTextChars: Int): List<CanonicalBlock> =
         PDDocument.load(bytes).use { document ->
             if (document.numberOfPages > 300) throw QaFailure("large")
             if (!document.currentAccessPermission.canExtractContent()) throw QaFailure("document")
@@ -64,7 +64,7 @@ object CanonicalDocumentParser {
                 coroutineContext.ensureActive()
                 val text = PdfTextGeometry.extractPage(document, page).text
                 if (text.isNotEmpty()) blocks += CanonicalBlock(text, SourceSpan(0, text.length, pageNumber = page))
-                if (blocks.sumOf { it.text.length.toLong() } > 200_000) throw QaFailure("large")
+                if (blocks.sumOf { it.text.length.toLong() } > maxTextChars) throw QaFailure("large")
             }
             blocks
         }

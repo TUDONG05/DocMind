@@ -52,6 +52,20 @@ class CanonicalSourceParserTest {
         document.chunks().forEach { assertEquals(it.text, document.evidence(SourceLocator.decode(it.locatorPayload!!))) }
     }
 
+    @Test fun summaryExtractionReadsPastEmbeddingLimit() = runBlocking {
+        val content = "a".repeat(250_000) + " KET LUAN CUOI"
+        val bytes = content.toByteArray()
+        val failure = runCatching { CanonicalDocumentParser.parse(bytes, "txt") }.exceptionOrNull()
+        assertTrue(failure is com.example.docmind.model.qa.QaFailure)
+        assertEquals("large", (failure as com.example.docmind.model.qa.QaFailure).code)
+        val document = CanonicalDocumentParser.parse(bytes, "txt", maxTextChars = 2_000_000)
+        assertEquals(content, document.text)
+        val oversized = runCatching {
+            CanonicalDocumentParser.parse(bytes, "txt", maxTextChars = 240_000)
+        }.exceptionOrNull()
+        assertTrue(oversized is com.example.docmind.model.qa.QaFailure)
+    }
+
     @Test fun normalizesBomCrLfAndPreservesVietnameseUtf16Ranges() = runBlocking {
         val document = CanonicalDocumentParser.parse("\uFEFFdòng 1\r\nViệt Nam 👩‍💻\r".toByteArray(), "md")
         assertEquals("dòng 1\nViệt Nam 👩‍💻\n", document.text)

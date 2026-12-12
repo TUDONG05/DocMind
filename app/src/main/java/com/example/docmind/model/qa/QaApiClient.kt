@@ -45,6 +45,26 @@ class QaApiClient(private val baseUrl: String, private val debug: Boolean) : QaA
         } catch (_: Exception) { throw QaFailure("response") }
     }
 
+    override suspend fun summarize(title: String, content: String, language: String): DocumentSummaryResult {
+        val safeTitle = title.trim().ifBlank { "document" }.take(300)
+        val safeLanguage = if (language in setOf("vi", "en", "auto")) language else "auto"
+        val result = post("/summarize", JSONObject()
+            .put("title", safeTitle)
+            .put("content", content)
+            .put("language", safeLanguage))
+        try {
+            val summary = result.getString("summary").trim()
+            val pointsJson = result.getJSONArray("keyPoints")
+            val keyPoints = (0 until pointsJson.length())
+                .map { pointsJson.getString(it).trim() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+            require(summary.isNotBlank() && summary.length <= 16_000)
+            require(keyPoints.isNotEmpty() && keyPoints.size <= 20 && keyPoints.all { it.length <= 2_000 })
+            return DocumentSummaryResult(summary, keyPoints)
+        } catch (_: Exception) { throw QaFailure("response") }
+    }
+
     private suspend fun post(path: String, body: JSONObject): JSONObject = withContext(Dispatchers.IO) {
         val uri = runCatching { URI(baseUrl.trimEnd('/') + path) }.getOrNull()
             ?: throw QaFailure("configuration")
@@ -55,7 +75,7 @@ class QaApiClient(private val baseUrl: String, private val debug: Boolean) : QaA
         try {
             connection.requestMethod = "POST"
             connection.connectTimeout = 10_000
-            connection.readTimeout = 90_000
+            connection.readTimeout = if (path == "/summarize") 960_000 else 90_000
             connection.instanceFollowRedirects = false
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
@@ -75,7 +95,7 @@ class QaApiClient(private val baseUrl: String, private val debug: Boolean) : QaA
             }
             coroutineContext.ensureActive()
             if (status !in 200..299) {
-                throw QaFailure(when (status) { 429 -> "quota"; 503 -> "configuration"; else -> "network" })
+                throw QaFailure(when (status) { 413 -> "large"; 429 -> "quota"; 503 -> "configuration"; else -> "network" })
             }
             try { JSONObject(bytes.toString("UTF-8")) } catch (_: Exception) { throw QaFailure("response") }
         } catch (error: java.io.IOException) {

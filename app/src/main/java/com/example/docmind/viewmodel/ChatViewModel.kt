@@ -29,7 +29,11 @@ class ChatViewModel(
         run = { conversationId, question, retryId, onQuestion, onProgress ->
             val user = _currentUser.value ?: throw QaFailure("configuration")
             qaService.ask(user.userId, conversationId, question, retryId,
-                message(R.string.qa_sources), message(R.string.qa_no_evidence), onQuestion, onProgress)
+                message(R.string.qa_sources), message(R.string.qa_no_evidence), onQuestion, onProgress,
+                language = messages.preferredLanguageTag(),
+                summaryTitle = message(R.string.summary_overview_title),
+                keyPointsTitle = message(R.string.summary_key_points_title),
+                chooseSummaryDocument = message(R.string.chat_summary_choose_document))
             Unit
         },
         errorMessage = { error -> qaErrorMessage(error) })
@@ -198,6 +202,10 @@ class ChatViewModel(
     private fun qaErrorMessage(error: Throwable): String {
         val failure = error as? QaFailure
         val resource = when (failure?.code) {
+            "summary_large" -> R.string.summary_large_document
+            "summary_unsupported" -> R.string.summary_unsupported
+            "summary_documents" -> R.string.chat_summary_no_documents
+            "summary_limit" -> R.string.chat_summary_limit
             "reindex" -> R.string.qa_reindex_required
             "configuration" -> R.string.qa_configuration
             "quota" -> R.string.qa_quota

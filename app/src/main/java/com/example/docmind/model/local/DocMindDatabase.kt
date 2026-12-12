@@ -8,6 +8,7 @@ import com.example.docmind.model.local.dao.ConversationDao
 import com.example.docmind.model.local.dao.ConversationDocumentDao
 import com.example.docmind.model.local.dao.DocumentChunkDao
 import com.example.docmind.model.local.dao.DocumentDao
+import com.example.docmind.model.local.dao.DocumentSummaryDao
 import com.example.docmind.model.local.dao.MessageDao
 import com.example.docmind.model.local.dao.MessageCitationDao
 import com.example.docmind.model.local.dao.UserDao
@@ -15,6 +16,7 @@ import com.example.docmind.model.local.entity.ConversationDocumentEntity
 import com.example.docmind.model.local.entity.ConversationEntity
 import com.example.docmind.model.local.entity.DocumentChunkEntity
 import com.example.docmind.model.local.entity.DocumentEntity
+import com.example.docmind.model.local.entity.DocumentSummaryEntity
 import com.example.docmind.model.local.entity.MessageEntity
 import com.example.docmind.model.local.entity.MessageCitationEntity
 import com.example.docmind.model.local.entity.UserEntity
@@ -24,12 +26,13 @@ import com.example.docmind.model.local.entity.UserEntity
         UserEntity::class,
         DocumentEntity::class,
         DocumentChunkEntity::class,
+        DocumentSummaryEntity::class,
         ConversationEntity::class,
         ConversationDocumentEntity::class,
         MessageEntity::class,
         MessageCitationEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class DocMindDatabase : RoomDatabase() {
@@ -37,6 +40,7 @@ abstract class DocMindDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
     abstract fun documentDao(): DocumentDao
     abstract fun documentChunkDao(): DocumentChunkDao
+    abstract fun documentSummaryDao(): DocumentSummaryDao
     abstract fun conversationDao(): ConversationDao
     abstract fun conversationDocumentDao(): ConversationDocumentDao
     abstract fun messageDao(): MessageDao
@@ -63,6 +67,12 @@ abstract class DocMindDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_MessageCitations_documentId ON MessageCitations(documentId)")
             }
         }
+        val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS DocumentSummaries (documentId INTEGER NOT NULL, summaryText TEXT NOT NULL, keyPointsPayload TEXT NOT NULL, sourceFingerprint TEXT NOT NULL, sourceVersion TEXT NOT NULL, languageTag TEXT NOT NULL, generatedAt INTEGER NOT NULL, PRIMARY KEY(documentId), FOREIGN KEY(documentId) REFERENCES Documents(documentId) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_DocumentSummaries_documentId ON DocumentSummaries(documentId)")
+            }
+        }
 
         @Volatile
         private var INSTANCE: DocMindDatabase? = null
@@ -74,7 +84,7 @@ abstract class DocMindDatabase : RoomDatabase() {
                     DocMindDatabase::class.java,
                     "docmind_database.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                 INSTANCE = instance
                 instance

@@ -55,4 +55,19 @@ class QaApiClientTest {
         val error = runCatching { QaApiClient("http://127.0.0.1:8080",false).embed(listOf("hi"),true) }.exceptionOrNull()
         assertEquals("configuration",(error as QaFailure).code)
     }
+
+    @Test fun readsSummarizeContractAndRejectsInvalidResponse() = runBlocking {
+        LocalResponse(
+            200,
+            """{"summary":"Tong quan tai lieu.","keyPoints":["Diem 1","Diem 2"]}"""
+        ).use {
+            val result = QaApiClient(it.url, true).summarize("notes.txt", "Noi dung", "vi")
+            assertEquals("Tong quan tai lieu.", result.summary)
+            assertEquals(listOf("Diem 1", "Diem 2"), result.keyPoints)
+        }
+        LocalResponse(200, """{"summary":"Tong quan","keyPoints":[]}""").use {
+            val error = runCatching { QaApiClient(it.url, true).summarize("notes.txt", "Noi dung", "vi") }.exceptionOrNull()
+            assertEquals("response", (error as QaFailure).code)
+        }
+    }
 }
