@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="group_all_documents">Tất cả tài liệu</string>
+    <string name="group_groups">Nhóm tài liệu</string>
+    <string name="group_create">Tạo nhóm</string>
+    <string name="group_create_title">Tạo nhóm tài liệu</string>
+    <string name="group_name">Tên nhóm</string>
+    <string name="group_name_hint">Nhập 1–80 ký tự.</string>
+    <string name="group_name_error">Tên nhóm cần có từ 1 đến 80 ký tự.</string>
+    <string name="group_save">Lưu</string>
+    <string name="group_cancel">Hủy</string>
+    <string name="group_empty">Chưa có nhóm tài liệu</string>
+    <string name="group_empty_hint">Tạo nhóm để sắp xếp tài liệu theo môn học hoặc chủ đề.</string>
+    <string name="group_document_count">%1$d tài liệu</string>
+    <string name="group_select_document">Chọn tài liệu</string>
+    <string name="group_select_named_document">Chọn %1$s</string>
+    <string name="group_selected_count">Đã chọn %1$d tài liệu</string>
+    <string name="group_clear_selection">Bỏ chọn</string>
+    <string name="group_add_to">Thêm vào nhóm</string>
+    <string name="group_choose">Chọn nhóm tài liệu</string>
+    <string name="group_create_with_selected">Tạo nhóm mới với tài liệu đã chọn</string>
+    <string name="group_no_groups_hint">Chưa có nhóm. Tạo nhóm mới để thêm các tài liệu đã chọn.</string>
+    <string name="group_members_empty">Nhóm chưa có tài liệu. Thêm tài liệu có sẵn để bắt đầu.</string>
+    <string name="group_add_documents">Thêm tài liệu có sẵn</string>
+    <string name="group_add_confirm">Thêm tài liệu</string>
+    <string name="group_no_available_documents">Tất cả tài liệu đã có trong nhóm này.</string>
+    <string name="group_no_documents">Chưa có tài liệu. Hãy tải tài liệu lên ở tab Tất cả tài liệu.</string>
+    <string name="group_rename">Đổi tên nhóm</string>
+    <string name="group_delete">Xóa nhóm</string>
+    <string name="group_delete_title">Xóa nhóm “%1$s”?</string>
+    <string name="group_delete_hint">Chỉ xóa nhóm và các liên kết. Tài liệu gốc vẫn được giữ nguyên.</string>
+    <string name="group_remove_document">Bỏ %1$s khỏi nhóm</string>
+    <string name="group_remove_title">Bỏ tài liệu khỏi nhóm?</string>
+    <string name="group_remove_hint">%1$s\n\nTài liệu gốc và các nhóm khác không bị ảnh hưởng.</string>
+    <string name="group_remove_confirm">Bỏ khỏi nhóm</string>
+    <string name="group_back">Quay lại danh sách nhóm</string>
+    <string name="group_saving">Đang lưu thay đổi…</string>
+    <string name="group_dismiss_error">Đóng thông báo lỗi</string>
+    <string name="group_selection_hint">Nhấn giữ một tài liệu hoặc chọn để thêm nhiều tài liệu vào nhóm.</string>
+    <string name="group_add_hint">Một tài liệu có thể thuộc nhiều nhóm.</string>
+</resources>

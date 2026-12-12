@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_groups_scope_title">Chọn từ nhóm tài liệu</string>
+    <string name="chat_groups_scope_hint">Chọn hoặc bỏ chọn nhóm để chọn/bỏ các tài liệu đã lập chỉ mục. Nhóm trùng tài liệu sẽ hiển thị chọn một phần. Bạn vẫn có thể chỉnh từng tài liệu. Phạm vi được lưu cố định; sửa nhóm sau này không đổi đoạn chat.</string>
+    <string name="chat_groups_scope_ready">%1$d/%2$d tài liệu sẵn sàng (đã lập chỉ mục)</string>
+    <string name="chat_groups_scope_individual">Từng tài liệu</string>
+    <string name="chat_groups_scope_selected">Đã chọn %1$d tài liệu</string>
+    <string name="chat_groups_scope_clear">Bỏ chọn tất cả</string>
+</resources>

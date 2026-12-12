@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_groups_scope_title">Select from document groups</string>
+    <string name="chat_groups_scope_hint">Select or clear a group to update its indexed documents. Overlapping groups show partial selection. You can also adjust individual documents. This saves a fixed selection; later group changes do not alter this chat.</string>
+    <string name="chat_groups_scope_ready">%1$d/%2$d documents ready (indexed)</string>
+    <string name="chat_groups_scope_individual">Individual documents</string>
+    <string name="chat_groups_scope_selected">%1$d documents selected</string>
+    <string name="chat_groups_scope_clear">Clear all</string>
+</resources>

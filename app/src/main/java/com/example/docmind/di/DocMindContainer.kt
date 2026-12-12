@@ -15,6 +15,7 @@ import com.example.docmind.viewmodel.UiMessages
 /** Application-lifetime dependencies; no Activity, Composable or ViewModel references. */
 class DocMindContainer private constructor(application: Application) {
     val repository = DocMindRepository(DocMindDatabase.getInstance(application))
+    val documentGroupRepository = com.example.docmind.model.repository.DocumentGroupRepository(DocMindDatabase.getInstance(application))
     val sessionManager = SessionManager(application)
     val session = UserSession(sessionManager::saveLoggedInUserId, sessionManager::clearSession)
     val messages = UiMessages(application)

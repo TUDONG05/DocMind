@@ -36,6 +36,8 @@ class DocMindViewModelFactory(application: Application) : ViewModelProvider.Fact
                 com.example.docmind.viewmodel.QuizViewModel::class.java ->
                     com.example.docmind.viewmodel.QuizViewModel(repository, quizRepository, quizService, session, messages)
                 DocumentsViewModel::class.java -> DocumentsViewModel(repository, indexer, session, messages, qaCancellation, summaryService)
+                com.example.docmind.viewmodel.DocumentGroupsViewModel::class.java ->
+                    com.example.docmind.viewmodel.DocumentGroupsViewModel(documentGroupRepository, session, messages)
                 com.example.docmind.viewmodel.SourceViewerViewModel::class.java ->
                     com.example.docmind.viewmodel.SourceViewerViewModel(citationResolver::resolve, session)
                 else -> throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
