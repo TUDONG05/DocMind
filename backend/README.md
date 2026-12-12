@@ -38,7 +38,7 @@ Release không có URL mặc định và không cho HTTP.
 
 ## Sử dụng trên app
 
-1. Tải PDF có lớp văn bản, DOCX, XLSX, TXT hoặc Markdown (.md, UTF-8). App tự gửi nội dung tới Gemini để tạo embedding sau khi tải lên.
+1. Tải PDF có lớp văn bản, DOCX, XLSX, TXT hoặc Markdown (.md, UTF-8). Mỗi lần chọn tối đa 5 tài liệu, mỗi tệp tối đa 15 MiB (hiển thị 15 MB trên app). Chọn quá 5 tệp sẽ yêu cầu chọn lại; tệp quá dung lượng bị bỏ qua và báo tên, các tệp hợp lệ vẫn được nhập. App kiểm tra cả metadata và số byte thực tế trong lúc sao chép, xóa bản sao dở khi vượt giới hạn. App tự gửi nội dung tới Gemini để tạo embedding sau khi tải lên.
 2. Màn hình Tài liệu hiển thị tổng số, số đã embedding/đang xử lý/chưa sẵn sàng và tiến độ theo số đoạn của từng tệp. Chỉ hiện 100% sau khi lưu chỉ mục trong Room.
 3. Tài liệu cũ có nút Tạo embedding; lỗi hoặc gián đoạn có nút Thử lại. Đóng tiến trình app khi đang xử lý sẽ báo gián đoạn ở lần mở tiếp theo.
 4. Nhấn tạo hội thoại để hỏi ngay trên tất cả tài liệu đã embedding của tài khoản. Mục Phạm vi tài liệu trong chat cho phép chọn riêng hoặc quay về Tất cả; lựa chọn được lưu theo từng hội thoại. Tài liệu mới xử lý xong tự xuất hiện trong phạm vi Tất cả.
@@ -53,6 +53,8 @@ Release không có URL mặc định và không cho HTTP.
    Bản tóm tắt không có trích dẫn theo đoạn/trang; tên tệp xác định tài liệu đã tổng hợp.
 
 7. Trong chat, gửi “tạo 20 câu trắc nghiệm” hoặc “tạo 20 câu” để tạo đề chung từ tất cả tài liệu thuộc phạm vi hiện tại, kể cả tệp chưa embedding. Không còn hộp chọn từng tệp; ghi đầy đủ tên tệp để thu hẹp nguồn. Mặc định 5 câu; hỗ trợ 1–50, tối đa 10 nguồn, số câu không được ít hơn số nguồn. App chia đều theo ID nguồn, mọi nguồn đóng góp; nguồn thiếu nội dung làm cả yêu cầu thất bại. Chọn nhanh 5/10/20 hoặc nhập tùy chỉnh ở màn hình quiz. Xem [hướng dẫn trắc nghiệm](../docs/document-quiz.md).
+
+Embedding được điều tiết chung trong mỗi tiến trình backend: các lượt gọi bắt đầu cách nhau ít nhất 2 giây và xử lý tuần tự. Khi Gemini trả 429, backend thử lại tối đa 3 lần, chờ lần lượt 5/10/20 giây; ưu tiên thời gian `Retry-After` dài hơn nếu không quá 60 giây (hỗ trợ số giây và ngày giờ HTTP). Nếu thời gian yêu cầu dài hơn 60 giây hoặc đã thử hết, backend trả lỗi quota và tạm chặn các lượt embedding mới (ít nhất 60 giây khi hết lượt thử; tôn trọng `Retry-After` nếu dài hơn). Mỗi yêu cầu embedding có tổng thời gian tối đa 4 phút, gồm cả chờ hàng đợi; app chờ phản hồi tối đa 5 phút. Việc thử lại không khắc phục được quota đã hết: cần chờ hạn mức phục hồi hoặc điều chỉnh quota của dự án Gemini. Các đoạn chỉ được lưu thành chỉ mục sau khi toàn bộ tài liệu xử lý thành công.
 
 Giới hạn embedding mỗi tài liệu: 15 MiB, 300 trang PDF, 200 đoạn, 200.000 ký tự sau chia đoạn.
 Tóm tắt AI có giới hạn riêng: 15 MiB, 300 trang PDF, 2.000.000 ký tự văn bản (bao gồm nhãn ô XLSX).

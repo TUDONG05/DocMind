@@ -9,13 +9,14 @@ import kotlinx.serialization.json.*
 
 class GeminiGateway(private val client: HttpClient, private val key: String,
     private val model: String = "gemini-3.5-flash-lite",
-    private val embeddingModel: String = "gemini-embedding-001") : Gateway {
+    private val embeddingModel: String = "gemini-embedding-001",
+    private val embeddingPolicy: EmbeddingRequestPolicy = EmbeddingRequestPolicy()) : Gateway {
 
     override suspend fun embed(request: JsonObject): JsonObject {
         return try {
         val texts = request.getValue("texts").jsonArray
         val task = request.getValue("task").jsonPrimitive.content
-        val result = post(embeddingModel, "batchEmbedContents", buildJsonObject {
+        val result = embeddingPolicy.execute { post(embeddingModel, "batchEmbedContents", buildJsonObject {
             put("requests", buildJsonArray {
                 texts.forEach { text -> add(buildJsonObject {
                     put("model", "models/$embeddingModel")
@@ -24,7 +25,7 @@ class GeminiGateway(private val client: HttpClient, private val key: String,
                     put("content", buildJsonObject { put("parts", buildJsonArray { add(buildJsonObject { put("text", text) }) }) })
                 }) }
             })
-        })
+        }, retryEmbeddingQuota = true) }
         val vectors = result["embeddings"]?.jsonArray?.map { it.jsonObject.getValue("values").jsonArray }
             ?: throw ApiError(HttpStatusCode.BadGateway, "response")
         if (vectors.size != texts.size || vectors.any { values ->
@@ -193,7 +194,7 @@ Never invent facts, figures, or conclusions not supported by the supplied docume
         )
     }
 
-    private suspend fun post(modelName: String, method: String, body: JsonObject): JsonObject {
+    private suspend fun post(modelName: String, method: String, body: JsonObject, retryEmbeddingQuota: Boolean = false): JsonObject {
         if (key.isBlank() || !modelName.matches(Regex("[A-Za-z0-9._-]+")))
             throw ApiError(HttpStatusCode.ServiceUnavailable, "configuration")
         try {
@@ -208,7 +209,8 @@ Never invent facts, figures, or conclusions not supported by the supplied docume
             }
             when (response.status.value) {
                 200 -> Unit
-                429 -> throw ApiError(HttpStatusCode.TooManyRequests, "quota")
+                429 -> if (retryEmbeddingQuota) throw EmbeddingQuotaException(response.headers[HttpHeaders.RetryAfter])
+                    else throw ApiError(HttpStatusCode.TooManyRequests, "quota")
                 400, 401, 403, 404 -> throw ApiError(HttpStatusCode.ServiceUnavailable, "configuration")
                 else -> throw ApiError(HttpStatusCode.BadGateway, "upstream")
             }
@@ -216,6 +218,7 @@ Never invent facts, figures, or conclusions not supported by the supplied docume
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             if (error is ApiError) throw error
+            if (error is EmbeddingQuotaException) throw error
             org.slf4j.LoggerFactory.getLogger(GeminiGateway::class.java).warn(
                 "Gemini request failed: method={}, type={}", method, error.javaClass.simpleName)
             throw ApiError(HttpStatusCode.BadGateway, "upstream")

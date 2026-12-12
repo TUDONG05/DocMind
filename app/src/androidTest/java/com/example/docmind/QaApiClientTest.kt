@@ -56,6 +56,15 @@ class QaApiClientTest {
         assertEquals("configuration",(error as QaFailure).code)
     }
 
+    @Test fun preservesEmbeddingQuotaAndResponseErrors() = runBlocking {
+        for ((status, code) in listOf(429 to "quota", 502 to "response")) {
+            LocalResponse(status, """{"code":"$code"}""").use {
+                val error = runCatching { QaApiClient(it.url, true).embed(listOf("hello"), false) }.exceptionOrNull()
+                assertEquals(code, (error as QaFailure).code)
+            }
+        }
+    }
+
     @Test fun readsSummarizeContractAndRejectsInvalidResponse() = runBlocking {
         LocalResponse(
             200,

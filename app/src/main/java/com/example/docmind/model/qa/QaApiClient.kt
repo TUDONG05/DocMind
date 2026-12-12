@@ -114,7 +114,11 @@ class QaApiClient(private val baseUrl: String, private val debug: Boolean) : QaA
             requestContext.ensureActive()
             connection.requestMethod = "POST"
             connection.connectTimeout = 10_000
-            connection.readTimeout = if (path in setOf("/summarize", "/quiz")) 960_000 else 90_000
+            connection.readTimeout = when (path) {
+                "/summarize", "/quiz" -> 960_000
+                "/embeddings" -> 300_000
+                else -> 90_000
+            }
             connection.instanceFollowRedirects = false
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
@@ -135,9 +139,7 @@ class QaApiClient(private val baseUrl: String, private val debug: Boolean) : QaA
             }
             requestContext.ensureActive()
             if (status !in 200..299) {
-                val responseCode = if (path == "/quiz") {
-                    runCatching { JSONObject(bytes.toString("UTF-8")).optString("code") }.getOrNull()
-                } else null
+                val responseCode = runCatching { JSONObject(bytes.toString("UTF-8")).optString("code") }.getOrNull()
                 val code = responseCode?.takeIf { it in setOf("response", "large", "quota", "configuration", "quiz_insufficient") }
                     ?: when (status) { 413 -> "large"; 429 -> "quota"; 503 -> "configuration"; else -> "network" }
                 throw QaFailure(code)
