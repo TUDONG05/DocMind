@@ -98,6 +98,9 @@
     <string name="no_documents_chat">Bạn chưa có tài liệu nào. Bạn vẫn có thể tạo cuộc trò chuyện và hỏi đáp bình thường.</string>
     <string name="start_chat">Bắt đầu chat</string>
     <string name="add_document">Thêm tài liệu</string>
+    <string name="upload_selection_limit">Chỉ được chọn tối đa %1$d tài liệu mỗi lần. Vui lòng chọn lại.</string>
+    <string name="upload_limits_hint">Giới hạn tải lên: %1$d tài liệu/lần · 15 MB/tệp</string>
+    <string name="upload_file_too_large">Đã bỏ qua %1$s: tệp vượt quá 15 MB.</string>
     <string name="empty_documents">Kho tài liệu đang trống</string>
     <string name="empty_documents_description">Tải lên tài liệu PDF hoặc văn bản để DocMind phân tích và trả lời câu hỏi.</string>
     <string name="add_new_document">+ Thêm tài liệu mới</string>
@@ -191,7 +194,7 @@
     <string name="qa_sources">Nguồn tài liệu</string>
     <string name="qa_no_evidence">Không tìm thấy đủ thông tin trong các tài liệu đã chọn để trả lời câu hỏi này.</string>
     <string name="qa_configuration">Chưa kết nối được dịch vụ Gemini. Hãy kiểm tra cấu hình backend.</string>
-    <string name="qa_quota">Dịch vụ Gemini đang quá tải hoặc đã hết hạn mức. Vui lòng thử lại sau.</string>
+    <string name="qa_quota">Gemini đang giới hạn lượt gọi hoặc đã hết hạn mức (429). Hãy chờ rồi thử lại. Nếu lỗi kéo dài, cần kiểm tra hạn mức API.</string>
     <string name="qa_empty_document">Tài liệu không có văn bản đọc được. PDF quét ảnh cần OCR.</string>
     <string name="qa_large_document">Tài liệu vượt giới hạn xử lý hỏi đáp.</string>
     <string name="qa_unsupported">Hỏi đáp hỗ trợ PDF có văn bản, DOCX, XLSX, TXT và Markdown (.md).</string>

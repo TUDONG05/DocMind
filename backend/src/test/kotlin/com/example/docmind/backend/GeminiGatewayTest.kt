@@ -25,7 +25,8 @@ class GeminiGatewayTest {
             respond(response.toString(),headers=headersOf(HttpHeaders.ContentType,"application/json"))
         })
         try {
-            val gateway = GeminiGateway(client,"test-key")
+            var now = 0L
+            val gateway = GeminiGateway(client,"test-key", embeddingPolicy = EmbeddingRequestPolicy({ now }) { now += it })
             for (task in listOf("RETRIEVAL_DOCUMENT","RETRIEVAL_QUERY")) {
                 val result = gateway.embed(Json.parseToJsonElement("""{"texts":["hello"],"task":"$task"}""").jsonObject)
                 assertEquals(768,result.getValue("dimensions").jsonPrimitive.int)
@@ -59,7 +60,8 @@ class GeminiGatewayTest {
         val client = HttpClient(MockEngine { respond("private upstream body",HttpStatusCode.TooManyRequests) })
         try {
             val result = runCatching {
-                GeminiGateway(client,"test-key").embed(Json.parseToJsonElement("""{"texts":["hi"],"task":"RETRIEVAL_QUERY"}""").jsonObject)
+                var now = 0L
+                GeminiGateway(client,"test-key", embeddingPolicy = EmbeddingRequestPolicy({ now }) { now += it }).embed(Json.parseToJsonElement("""{"texts":["hi"],"task":"RETRIEVAL_QUERY"}""").jsonObject)
             }.exceptionOrNull()
             assertTrue(result is ApiError)
             assertEquals(HttpStatusCode.TooManyRequests,(result as ApiError).status)
