@@ -237,7 +237,11 @@ class DocMindRepository(private val database: DocMindDatabase) {
                 val now = System.currentTimeMillis()
                 val id = messageDao.insertMessage(MessageEntity(conversationId = conversationId,
                     role = "user", content = question, createdAt = now))
-                conversationDao.updateConversation(context.conversation.copy(updatedAt = now))
+                val title = if (context.messages.none { it.role == "user" } &&
+                    ConversationTitle.isDefault(context.conversation.title)) {
+                    ConversationTitle.fromFirstQuestion(question)
+                } else context.conversation.title
+                conversationDao.updateConversation(context.conversation.copy(title = title, updatedAt = now))
                 id
             }
         }

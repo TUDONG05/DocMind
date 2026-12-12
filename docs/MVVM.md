@@ -47,6 +47,7 @@ Compose → ViewModel của từng chức năng → Repository / dịch vụ d�
 - `DocMindViewModel`: đăng nhập, đăng ký, đăng xuất, hồ sơ và mật khẩu.
 - `DocumentsViewModel`: danh sách, lựa chọn, tải lên, xóa và trạng thái lập chỉ mục tài liệu.
 - `ChatViewModel`: hội thoại, đổi tên, phạm vi tài liệu và yêu cầu hỏi đáp.
+- Khi lưu tin nhắn đầu tiên của người dùng, `DocMindRepository.beginQaQuestion` tự đặt tên cho hội thoại chưa có tên hoặc đang dùng tên mặc định tiếng Việt/Anh. Tên lấy từ nội dung tin nhắn, gộp khoảng trắng và rút gọn tối đa 80 ký tự UTF-16 (gồm dấu …, không cắt đôi emoji). Cập nhật tên và tin nhắn nằm trong cùng transaction Room, không cần gọi AI. Tin chào của trợ lý không được tính; tên riêng đã đặt, tin nhắn sau và thao tác thử lại không làm đổi tên.
 - Các màn hình nhận trạng thái và callback. `DocMindApp` lấy ViewModel từ factory và theo dõi StateFlow bằng `collectAsStateWithLifecycle`.
 
 ## Thành phần dùng chung
