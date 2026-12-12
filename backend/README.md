@@ -52,6 +52,8 @@ Release không có URL mặc định và không cho HTTP.
    Kết quả gồm tên tệp, tổng quan và kiến thức trọng tâm, được lưu vào lịch sử chat và dùng chung cache với nút Tóm tắt AI.
    Bản tóm tắt không có trích dẫn theo đoạn/trang; tên tệp xác định tài liệu đã tổng hợp.
 
+7. Trong chat, gửi “tạo 20 câu trắc nghiệm” hoặc “tạo 20 câu” để tạo đề chung từ tất cả tài liệu thuộc phạm vi hiện tại, kể cả tệp chưa embedding. Không còn hộp chọn từng tệp; ghi đầy đủ tên tệp để thu hẹp nguồn. Mặc định 5 câu; hỗ trợ 1–50, tối đa 10 nguồn, số câu không được ít hơn số nguồn. App chia đều theo ID nguồn, mọi nguồn đóng góp; nguồn thiếu nội dung làm cả yêu cầu thất bại. Chọn nhanh 5/10/20 hoặc nhập tùy chỉnh ở màn hình quiz. Xem [hướng dẫn trắc nghiệm](../docs/document-quiz.md).
+
 Giới hạn embedding mỗi tài liệu: 15 MiB, 300 trang PDF, 200 đoạn, 200.000 ký tự sau chia đoạn.
 Tóm tắt AI có giới hạn riêng: 15 MiB, 300 trang PDF, 2.000.000 ký tự văn bản (bao gồm nhãn ô XLSX).
 Tài liệu trên 30.000 ký tự được chia theo đoạn/câu, tóm tắt từng phần rồi tổng hợp nhiều tầng nếu cần.
@@ -72,6 +74,20 @@ Không coi câu trả lời của LLM là bằng chứng nếu mô hình không 
   Tối đa 6 nguồn, 8 tin lịch sử; trả `{answer, sourceIds, grounded}`.
 - POST /summarize: `{title, content, language: "vi" | "en" | "auto"}`; trả `{summary, keyPoints}`.
   Tối đa 2.000.000 ký tự nội dung, body JSON tối đa 16 MiB. Tài liệu ngắn chỉ gọi Gemini một lần.
+- POST /quiz: `{title, content, language: "vi" | "en" | "auto", questionCount: 1..50}` (số nguyên).
+  API vẫn nhận một tài liệu; app điều phối tuần tự nhiều nguồn và chỉ lưu khi tất cả thành công.
+  Backend chia mỗi lượt Gemini tối đa 10 câu, đưa câu trước vào danh sách tránh lặp và kiểm tra tổng số/trùng lặp.
+  Gemini trả mảng câu hỏi rỗng vì thiếu căn cứ → HTTP 422 `{code: "quiz_insufficient"}`; thiếu một phần hoặc cấu trúc sai vẫn là lỗi phản hồi.
+  Trả `{questions: [{question, options, correctAnswerIndex, explanation, evidence}]}`, mỗi câu có 4 lựa chọn khác nhau,
+  chỉ số đáp án đúng từ 0 đến 3; evidence là trích đoạn nguyên văn trong tài liệu, không có số trang suy đoán.
+  Giới hạn nội dung 2.000.000 ký tự, title 300 ký tự, body 16 MiB; tác vụ tối đa 15 phút, mỗi lượt Gemini tối đa 60 giây.
+  Tài liệu dài chia thành phần tối đa 30.000 ký tự; chọn phần phân bố đều theo số câu, gồm đầu/cuối khi chọn nhiều phần; yêu cầu một câu dùng phần đầu.
+  Đề mang tính đại diện, không bảo đảm bao phủ toàn bộ tài liệu. Một phần có thể cần nhiều lượt Gemini nếu tạo hơn 10 câu.
+  App giới hạn tổng nhiều nguồn ở 2.000.000 ký tự và toàn bộ tác vụ 15 phút; giới hạn phản hồi `/quiz` cho app là 2 MiB.
+  Chỉ trả kết quả khi đủ số câu hợp lệ; thiếu căn cứ, lỗi một phần hoặc đầu ra bị cắt đều không trả đề dở dang.
+  Backend chia nguồn thành các đoạn nguyên văn tối đa 1.500 ký tự và cấp mã đoạn; Gemini chỉ chọn `evidenceId` trong danh sách cho phép.
+  Backend tự lấy lại nguyên văn cho trường `evidence`, không yêu cầu mô hình chép lại Markdown/khoảng trắng. Mã đoạn lạ bị từ chối.
+  Cách này bảo đảm trích đoạn thuộc nguồn, nhưng chưa tự xác minh ngữ nghĩa của mọi câu hỏi/đáp án.
 - Lỗi: JSON `{code}`, không trả raw lỗi Gemini hoặc bí mật.
 - Khóa cùng model cấu hình ở backend; đổi model embedding tự làm mới chỉ mục, không trộn không gian vector.
 
