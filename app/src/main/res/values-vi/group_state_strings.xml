@@ -1,0 +1,3 @@
+<resources>
+    <string name="group_action_failed">Chưa thể lưu nhóm. Hãy kiểm tra tên nhóm (1–80 ký tự) và tài liệu đã chọn rồi thử lại.</string>
+</resources>

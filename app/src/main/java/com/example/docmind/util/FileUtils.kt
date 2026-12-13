@@ -65,26 +65,54 @@ object FileUtils {
     /**
      * Copies a file from Uri to internal app storage
      */
-    fun copyUriToInternalStorage(context: Context, uri: Uri, targetFolder: String, preferredFileName: String): String? {
+    class FileSizeLimitExceededException : java.io.IOException("File exceeds the upload size limit")
+
+    fun copyUriToInternalStorage(context: Context, uri: Uri, targetFolder: String, preferredFileName: String,
+        checkCancelled: () -> Unit = {}, maxBytes: Long = Long.MAX_VALUE): String? {
+        require(maxBytes >= 0) { "Invalid file size limit" }
+        var destinationFile: File? = null
+        var completed = false
         return try {
+            checkCancelled()
             val folder = File(context.filesDir, targetFolder)
             if (!folder.exists()) {
                 folder.mkdirs()
             }
-            val destinationFile = File(folder, preferredFileName)
             context.contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(destinationFile).use { output ->
-                    input.copyTo(output)
+                val destination = File(folder, preferredFileName)
+                destinationFile = destination
+                FileOutputStream(destination).use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    var copiedBytes = 0L
+                    while (true) {
+                        checkCancelled()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        checkCancelled()
+                        if (count.toLong() > maxBytes - copiedBytes) {
+                            throw FileSizeLimitExceededException()
+                        }
+                        output.write(buffer, 0, count)
+                        copiedBytes += count
+                    }
                 }
             }
-            if (destinationFile.exists() && destinationFile.length() > 0) {
-                destinationFile.absolutePath
+            checkCancelled()
+            val destination = destinationFile
+            if (destination != null && destination.exists() && destination.length() > 0) {
+                completed = true
+                destination.absolutePath
             } else {
                 null
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (exception: Exception) {
+            if (exception is kotlinx.coroutines.CancellationException || exception is FileSizeLimitExceededException) {
+                throw exception
+            }
+            exception.printStackTrace()
             null
+        } finally {
+            if (!completed) destinationFile?.delete()
         }
     }
 

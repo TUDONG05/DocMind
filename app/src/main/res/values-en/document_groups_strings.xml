@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="group_all_documents">All documents</string>
+    <string name="group_groups">Document groups</string>
+    <string name="group_create">Create group</string>
+    <string name="group_create_title">Create document group</string>
+    <string name="group_name">Group name</string>
+    <string name="group_name_hint">Use 1–80 characters.</string>
+    <string name="group_name_error">Group names must contain 1–80 characters.</string>
+    <string name="group_save">Save</string>
+    <string name="group_cancel">Cancel</string>
+    <string name="group_empty">No document groups yet</string>
+    <string name="group_empty_hint">Create a group to organize documents by subject or topic.</string>
+    <string name="group_document_count">%1$d documents</string>
+    <string name="group_select_document">Select documents</string>
+    <string name="group_select_named_document">Select %1$s</string>
+    <string name="group_selected_count">%1$d documents selected</string>
+    <string name="group_clear_selection">Clear selection</string>
+    <string name="group_add_to">Add to group</string>
+    <string name="group_choose">Choose document group</string>
+    <string name="group_create_with_selected">Create a new group with selected documents</string>
+    <string name="group_no_groups_hint">No groups yet. Create one for the selected documents.</string>
+    <string name="group_members_empty">This group is empty. Add existing documents to get started.</string>
+    <string name="group_add_documents">Add existing documents</string>
+    <string name="group_add_confirm">Add documents</string>
+    <string name="group_no_available_documents">All documents are already in this group.</string>
+    <string name="group_no_documents">No documents yet. Upload documents in the All documents tab.</string>
+    <string name="group_rename">Rename group</string>
+    <string name="group_delete">Delete group</string>
+    <string name="group_delete_title">Delete “%1$s”?</string>
+    <string name="group_delete_hint">Only the group and its links are deleted. Original documents are kept.</string>
+    <string name="group_remove_document">Remove %1$s from group</string>
+    <string name="group_remove_title">Remove document from group?</string>
+    <string name="group_remove_hint">%1$s\n\nThe original document and other groups are not affected.</string>
+    <string name="group_remove_confirm">Remove from group</string>
+    <string name="group_back">Back to document groups</string>
+    <string name="group_saving">Saving changes…</string>
+    <string name="group_dismiss_error">Dismiss error</string>
+    <string name="group_selection_hint">Long-press a document or select documents to add them to a group.</string>
+    <string name="group_add_hint">A document can belong to multiple groups.</string>
+</resources>
