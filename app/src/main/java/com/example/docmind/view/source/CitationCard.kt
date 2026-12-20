@@ -34,25 +34,48 @@ fun citationMarkers(content: String, citations: List<MessageCitationEntity>): Li
     }.toList()
 }
 
+private val chatFormattingTokens = Regex(
+    "(`+)[\\s\\S]*?\\1|\\\\[\\\\*]|(?<![\\\\*])\\*\\*(?=\\S)(.+?)(?<![\\\\\\s])\\*\\*(?!\\*)",
+    RegexOption.DOT_MATCHES_ALL
+)
+
+internal fun boldChatText(content: String): AnnotatedString = buildAnnotatedString {
+    var previousEnd = 0
+    chatFormattingTokens.findAll(content).forEach { token ->
+        append(content.substring(previousEnd, token.range.first))
+        val bold = token.groups[2]
+        if (bold == null) append(token.value)
+        else {
+            val start = length
+            append(bold.value)
+            addStyle(SpanStyle(fontWeight = FontWeight.Bold), start, length)
+        }
+        previousEnd = token.range.last + 1
+    }
+    append(content.substring(previousEnd))
+}
+
 @Composable
-fun citationBody(content: String, citations: List<MessageCitationEntity>, onOpen: (Long) -> Unit): AnnotatedString {
-    val markers = citationMarkers(content, citations)
+fun citationBody(content: String, citations: List<MessageCitationEntity>, formatBold: Boolean = true,
+    onOpen: (Long) -> Unit): AnnotatedString {
+    val formatted = if (formatBold) boldChatText(content) else AnnotatedString(content)
+    val markers = citationMarkers(formatted.text, citations)
     val linkColor = MaterialTheme.colorScheme.primary
     return buildAnnotatedString {
         var previousEnd = 0
         markers.forEach { marker ->
-            append(content.substring(previousEnd, marker.start))
+            append(formatted.subSequence(previousEnd, marker.start))
             pushLink(LinkAnnotation.Clickable(
                 tag = marker.citationId.toString(),
                 styles = TextLinkStyles(style = SpanStyle(
                     color = linkColor, fontWeight = FontWeight.SemiBold,
                     textDecoration = TextDecoration.Underline)),
                 linkInteractionListener = { onOpen(marker.citationId) }))
-            append(content.substring(marker.start, marker.end))
+            append(formatted.subSequence(marker.start, marker.end))
             pop()
             previousEnd = marker.end
         }
-        append(content.substring(previousEnd))
+        append(formatted.subSequence(previousEnd, formatted.length))
     }
 }
 

@@ -97,6 +97,31 @@ class InteractiveCitationUiTest {
         compose.onNodeWithText("Target Vietnamese Việt Nam 👩‍💻\n").assertIsDisplayed()
     }
 
+    @Test fun boldAnswerKeepsCitationOffsetsAndCallbacks() {
+        val locator = SourceLocator(SourceKind.TEXT, listOf(SourceSpan(0, 6)))
+        val source = citation(locator, "Source")
+        var opened: Long? = null
+        compose.setContent {
+            MaterialTheme {
+                androidx.compose.material3.Text(
+                    com.example.docmind.view.source.citationBody("**Answer** [1] and **more [1]** [9]",
+                        listOf(source)) { opened = it })
+            }
+        }
+        val text = compose.onNodeWithText("Answer [1] and more [1] [9]").fetchSemanticsNode()
+            .config[SemanticsProperties.Text].single()
+        assertTrue(text.spanStyles.any { it.start == 0 && it.end == 6 &&
+            it.item.fontWeight == androidx.compose.ui.text.font.FontWeight.Bold })
+        val links = text.getLinkAnnotations(0, text.length)
+        assertEquals(2, links.size)
+        assertEquals(listOf("[1]", "[1]"), links.map { text.text.substring(it.start, it.end) })
+        compose.runOnIdle {
+            val link = links.last().item as androidx.compose.ui.text.LinkAnnotation.Clickable
+            link.linkInteractionListener?.onClick(link)
+            assertEquals(source.citationId, opened)
+        }
+    }
+
     private fun document() = DocumentEntity(documentId = 1, userId = 1, fileName = "source.docx",
         filePath = "/unused", fileType = "application/octet-stream", fileSize = 1,
         processingStatus = "INDEXED", uploadDate = 1)

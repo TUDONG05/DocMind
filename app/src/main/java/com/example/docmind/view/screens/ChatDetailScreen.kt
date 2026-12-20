@@ -277,7 +277,7 @@ fun ChatDetailScreen(
                                 Column(modifier = Modifier.padding(12.dp)) {
                                     SelectionContainer { Text(
                                         text = com.example.docmind.view.source.citationBody(msg.content,
-                                            citations.filter { it.messageId == msg.messageId }) { citationId ->
+                                            citations.filter { it.messageId == msg.messageId }, formatBold = !isUser) { citationId ->
                                                 onOpenCitation(msg.messageId, citationId)
                                             },
                                         style = MaterialTheme.typography.bodyMedium,
