@@ -119,7 +119,7 @@ fun PdfViewerDialog(
         }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
                 if (evidenceText != null) {
-                    Text(stringResource(if (highlights.isEmpty()) R.string.source_no_exact_location else R.string.source_evidence_hint), Modifier.padding(horizontal = 16.dp),
+                    Text(stringResource(if (highlights[page + 1].isNullOrEmpty()) R.string.source_pdf_without_highlight else R.string.source_evidence_hint), Modifier.padding(horizontal = 16.dp),
                         style = MaterialTheme.typography.bodySmall)
                     androidx.compose.material3.TextButton(onClick = { showEvidence = true }) {
                         Text(stringResource(R.string.source_snapshot))

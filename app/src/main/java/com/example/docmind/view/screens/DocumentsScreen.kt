@@ -136,6 +136,7 @@ fun DocumentsScreen(
         formatFilter != DocumentFormatFilter.ALL
 
     Scaffold(
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {

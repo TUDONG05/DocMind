@@ -222,7 +222,6 @@ private fun PdfSourceViewer(
     val context = LocalContext.current
     var rectangles by remember(canonical.fingerprint, locator) { mutableStateOf<Map<Int, List<PdfHighlightRect>>?>(null) }
     var failed by remember(canonical.fingerprint, locator) { mutableStateOf(false) }
-    var openWithoutHighlight by rememberSaveable(canonical.fingerprint, locator.encode()) { mutableStateOf(false) }
     LaunchedEffect(canonical.fingerprint, locator) {
         try {
             val mappedResult = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -248,21 +247,14 @@ private fun PdfSourceViewer(
         }
     }
     val mapped = rectangles
-    if (openWithoutHighlight) {
+    if (failed || mapped != null) {
         PdfViewerDialog(document, onDismiss, initialPage = locator.spans.first().pageNumber ?: 1,
-            expectedFingerprint = canonical.fingerprint, evidenceText = canonical.evidence(locator))
-    } else if (mapped != null) {
-        PdfViewerDialog(document, onDismiss, initialPage = locator.spans.first().pageNumber ?: 1,
-            expectedFingerprint = canonical.fingerprint, highlights = mapped, evidenceText = canonical.evidence(locator))
+            expectedFingerprint = canonical.fingerprint, highlights = mapped.orEmpty(), evidenceText = canonical.evidence(locator))
     } else Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
             .padding(24.dp).verticalScroll(rememberScrollState())) {
             IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
-            if (failed) Text(stringResource(R.string.source_no_exact_location))
-            else CircularProgressIndicator()
-            if (failed) androidx.compose.material3.TextButton(onClick = { openWithoutHighlight = true }) {
-                Text(stringResource(R.string.source_open))
-            }
+            CircularProgressIndicator()
             Text(canonical.evidence(locator))
         }
     }
