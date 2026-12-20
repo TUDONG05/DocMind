@@ -84,7 +84,11 @@ Backend mặc định bind `127.0.0.1:8080`. Nhiều thiết bị: dùng `adb -s
 
 ### 4. Chạy ứng dụng
 
-Chọn cấu hình **app** và Run trong Android Studio, hoặc:
+Cách chạy một nút trên Android Studio: Sync Gradle, mở emulator (hoặc kết nối điện thoại USB đã cấp quyền), chọn cấu hình **DocMind Full** rồi nhấn **Run**. Cấu hình tự khởi động backend local cổng 8080, chờ `/health`, nối cổng cho các thiết bị đang kết nối rồi build/cài/mở app. Cần cấu hình `backend/.env` như bước 2; có thể bỏ qua bước 3 khi dùng DocMind Full.
+
+Backend đang chạy được tái sử dụng. Backend tự chạy nền và vẫn hoạt động sau khi Stop app; log tại `backend/build/local-run/backend.log`. Sau khi đổi `.env` hoặc mã backend, dừng backend bằng `.\gradlew.bat :backend:stopLocalBackend` rồi Run lại. Lệnh dừng chỉ quản lý backend do cấu hình này khởi động; nếu chạy thủ công, dừng ở terminal tương ứng. Cấu hình một nút dùng cổng 8080 mặc định.
+
+Để chạy app riêng, chọn cấu hình **app**, hoặc:
 
 ```powershell
 .\gradlew.bat :app:assembleDebug

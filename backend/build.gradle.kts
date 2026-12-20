@@ -8,6 +8,23 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 application { mainClass.set("com.example.docmind.backend.ApplicationKt") }
+
+tasks.register<JavaExec>("prepareLocalRun") {
+    group = "application"
+    description = "Start the local backend, wait for health, and connect running Android devices."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("com.example.docmind.backend.LocalDevelopmentLauncher")
+    workingDir = rootDir
+}
+
+tasks.register<JavaExec>("stopLocalBackend") {
+    group = "application"
+    description = "Stop the backend started by DocMind Full."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("com.example.docmind.backend.LocalDevelopmentLauncher")
+    workingDir = rootDir
+    args("stop")
+}
 val ktorVersion = "3.5.1"
 dependencies {
     implementation("io.github.cdimascio:dotenv-java:3.2.0")

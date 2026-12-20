@@ -259,6 +259,7 @@
     <string name="source_previous_page">Trang trước</string>
     <string name="source_next_page">Trang tiếp theo</string>
     <string name="source_no_exact_location">Không thể làm nổi bật chính xác vị trí này.</string>
+    <string name="source_pdf_without_highlight">Đang xem trang nguồn. Không thể tô sáng chính xác; bạn có thể mở đoạn căn cứ đã lưu để đối chiếu.</string>
     <string name="source_evidence_hint">Phần được tô là đoạn tài liệu cung cấp cho câu trả lời.</string>
     <string name="source_card_title">[%1$d] %2$s</string>
     <string name="source_location_unavailable">Không có vị trí chính xác</string>

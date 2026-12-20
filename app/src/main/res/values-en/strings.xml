@@ -259,6 +259,7 @@
     <string name="source_previous_page">Previous page</string>
     <string name="source_next_page">Next page</string>
     <string name="source_no_exact_location">The exact location cannot be highlighted.</string>
+    <string name="source_pdf_without_highlight">Viewing the source page. Exact highlighting is unavailable; open the saved passage to compare.</string>
     <string name="source_evidence_hint">Highlighted text is the passage supplied for the answer.</string>
     <string name="source_card_title">[%1$d] %2$s</string>
     <string name="source_location_unavailable">Exact location unavailable</string>

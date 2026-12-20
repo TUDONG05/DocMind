@@ -28,7 +28,7 @@ Các đoạn của cùng nguồn có thể trải qua nhiều khối hoặc ô. 
 | Tài liệu đã xóa hoặc tệp không còn | Hiển thị bản trích đoạn đã lưu và thông báo tình trạng; không tạo đường dẫn giả. |
 | Tệp hoặc phiên bản trích xuất đã thay đổi | Thông báo nguồn không còn khớp; giữ bản căn cứ cũ để đối chiếu. |
 | Vị trí không được hỗ trợ hoặc không khớp nội dung | Hiển thị bản trích đoạn, không đoán vùng tô sáng. |
-| PDF không ánh xạ được hình học glyph | Hiển thị trích đoạn có thể cuộn và cho mở đúng trang sau khi kiểm tra tệp; trang này không có tô sáng. |
+| PDF không ánh xạ được hình học glyph | Tự mở đúng trang nguồn sau khi kiểm tra tệp, không cần bấm mở thêm; thông báo không tô sáng được và có nút xem đoạn căn cứ đã lưu để đối chiếu. |
 | Không còn quyền truy cập | Không hiển thị nội dung nguồn của tài khoản khác. |
 
 PDF scan/ảnh chưa có OCR. Tô sáng PDF chỉ hỗ trợ font được nhúng trong tệp và glyph ánh xạ được; font dọc, font không nhúng hoặc glyph không được hỗ trợ dùng luồng dự phòng. PDFium dùng để render và PDFBox dùng để đọc glyph có thể chọn font thay thế khác nhau khi tệp không nhúng font, khiến vùng tô sáng lệch dù văn bản giống nhau. Một trang mở được không có nghĩa là app đã xác định được vùng tô sáng chính xác.
